@@ -10,6 +10,6 @@ import java.util.Map;
 public class HealthController {
     @GetMapping("/api/health")
     public Map<String,Object> healthcheck(){
-        return Map.of("code",200,"message","ok");
+        return Map.of("code",200,"message","ok for main");
     }
 }
