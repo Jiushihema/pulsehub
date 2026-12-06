@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseHub 工作台</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+  </style>
+  <!--__BROWSER_FALLBACK_STYLE__-->
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Top Bar -->
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold font-mono text-sm shrink-0">
+          PH
+        </div>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <h1 class="text-lg font-semibold tracking-tight truncate">PulseHub 工作台</h1>
+          <span id="active-week-pill" class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] font-mono shrink-0"></span>
+        </div>
+      </div>
+
+      <nav class="bg-[var(--secondary)] p-1 rounded-xl inline-flex items-center gap-1 overflow-x-auto max-w-full">
+        <button id="tab-btn-progress" type="button" class="px-4 py-1.5 rounded-lg text-sm transition cursor-pointer whitespace-nowrap">
+          学习进度
+        </button>
+        <button id="tab-btn-knowledge" type="button" class="px-4 py-1.5 rounded-lg text-sm transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span>知识手册</span>
+          <span id="topic-count-badge" class="hidden px-1.5 py-0.5 rounded-md text-xs font-mono bg-[var(--secondary)] text-[var(--muted-foreground)]"></span>
+        </button>
+        <button id="tab-btn-exams" type="button" class="px-4 py-1.5 rounded-lg text-sm transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span>测验中心</span>
+          <span id="exam-count-badge" class="hidden px-1.5 py-0.5 rounded-md text-xs font-mono bg-[var(--primary)] text-[var(--primary-foreground)]"></span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- View: Progress -->
+    <main id="view-progress" class="space-y-6">
+      <!-- 3 Stat Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-sm text-[var(--muted-foreground)] font-medium">总完成度</span>
+            <span id="stat-total-fraction" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          </div>
+          <div class="space-y-2.5">
+            <div id="stat-total-pct" class="text-3xl font-bold tabular-nums tracking-tight"></div>
+            <div class="w-full h-2 rounded-full bg-[var(--border)] overflow-hidden">
+              <div id="stat-total-bar" class="h-full rounded-full bg-[var(--primary)] transition-all duration-300" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-sm text-[var(--muted-foreground)] font-medium">当前推进</span>
+            <span id="stat-cur-fraction" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          </div>
+          <div class="space-y-1.5 min-w-0">
+            <div id="stat-cur-week" class="text-3xl font-bold font-mono tracking-tight"></div>
+            <div id="stat-cur-title" class="text-sm text-[var(--muted-foreground)] truncate"></div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 flex flex-col justify-between gap-3">
+          <div class="text-sm text-[var(--muted-foreground)] font-medium">阶段进度</div>
+          <div id="stat-stages" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- 12-Week Grid -->
+      <section id="week-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5"></section>
+
+      <!-- Task Panel -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="panel-week-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0"></span>
+            <h2 id="panel-week-title" class="text-base font-semibold truncate"></h2>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span id="panel-week-count" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+            <button id="btn-toggle-all" type="button" class="px-3 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer">
+              展开全部
+            </button>
+          </div>
+        </div>
+        <div id="task-list-container" class="space-y-1"></div>
+      </section>
+    </main>
+
+    <!-- View: Knowledge -->
+    <main id="view-knowledge" class="hidden space-y-5"></main>
+
+    <!-- View: Exams -->
+    <main id="view-exams" class="hidden space-y-6"></main>
+  </div>
+
+  <script>
+  /*__WORKBENCH_DATA_START__*/
+  const WORKBENCH_DATA = {"updatedAt":"","weeks":[],"topics":[],"exams":[]};
+  /*__WORKBENCH_DATA_END__*/
+
+  (function () {
+    const weeks = Array.isArray(WORKBENCH_DATA.weeks) ? WORKBENCH_DATA.weeks : [];
+    const topics = Array.isArray(WORKBENCH_DATA.topics) ? WORKBENCH_DATA.topics : [];
+    const exams = Array.isArray(WORKBENCH_DATA.exams) ? WORKBENCH_DATA.exams : [];
+
+    const memStore = {};
+    function getAns(key, fallback) {
+      try {
+        const v = window.localStorage.getItem(key);
+        if (v !== null) return v;
+      } catch (e) {}
+      return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : (fallback || '');
+    }
+    function setAns(key, val) {
+      memStore[key] = val;
+      try {
+        window.localStorage.setItem(key, val);
+      } catch (e) {}
+    }
+
+    function asArr(v) {
+      return Array.isArray(v) ? v : (v ? [v] : []);
+    }
+
+    function escHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatRich(str) {
+      const escaped = escHtml(str);
+      return escaped
+        .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-[var(--foreground)]">$1</strong>')
+        .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--code-foreground)] font-mono text-xs">$1</code>');
+    }
+
+    function parseTaskLabel(raw) {
+      const s = String(raw || '').trim();
+      const m = s.match(/^(验收|周测)\s*[:：]\s*(.+)$/);
+      if (m) return { tag: m[1], text: m[2] };
+      if (s === '周测' || s.endsWith('+ 周测')) return { tag: '周测', text: s };
+      return { tag: '', text: s };
+    }
+
+    // Active week (latest frontier with partial progress)
+    let activeWeekIdx = -1;
+    for (let i = weeks.length - 1; i >= 0; i--) {
+      const items = weeks[i].items || [];
+      const d = items.filter(it => it.done).length;
+      if (d > 0 && d < items.length) {
+        activeWeekIdx = i;
+        break;
+      }
+    }
+    if (activeWeekIdx === -1) {
+      activeWeekIdx = weeks.findIndex(w => (w.items || []).some(i => !i.done));
+    }
+    if (activeWeekIdx === -1) activeWeekIdx = 0;
+
+    let selectedWeekIdx = activeWeekIdx;
+    let showAllWeeks = false;
+    let currentTab = 'progress';
+    let selectedExamIdx = 0;
+
+    // Knowledge state
+    let knowledgeModuleFilter = 'ALL';
+    let knowledgeQuery = '';
+    let selectedTopicId = topics.length > 0 ? topics[0].id : '';
+    let mobileReadingTopic = false;
+    let sidebarCollapsed = false;
+    let knowledgeInitialized = false;
+
+    // Timer state
+    let timerInterval = null;
+    let timerRemainingSec = 1800;
+    let timerExamId = null;
+
+    function syncTabButtons() {
+      const btnP = document.getElementById('tab-btn-progress');
+      const btnK = document.getElementById('tab-btn-knowledge');
+      const btnE = document.getElementById('tab-btn-exams');
+      const activeCls = 'px-4 py-1.5 rounded-lg text-sm transition cursor-pointer bg-[var(--card)] text-[var(--foreground)] font-medium shadow-sm whitespace-nowrap';
+      const idleCls = 'px-4 py-1.5 rounded-lg text-sm transition cursor-pointer text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap';
+
+      btnP.className = currentTab === 'progress' ? activeCls : idleCls;
+      btnK.className = (currentTab === 'knowledge' ? activeCls : idleCls) + ' inline-flex items-center gap-1.5';
+      btnE.className = (currentTab === 'exams' ? activeCls : idleCls) + ' inline-flex items-center gap-1.5';
+
+      document.getElementById('view-progress').classList.toggle('hidden', currentTab !== 'progress');
+      document.getElementById('view-knowledge').classList.toggle('hidden', currentTab !== 'knowledge');
+      document.getElementById('view-exams').classList.toggle('hidden', currentTab !== 'exams');
+
+      const topicBadge = document.getElementById('topic-count-badge');
+      if (topics.length > 0) {
+        topicBadge.textContent = String(topics.length);
+        topicBadge.classList.remove('hidden');
+      } else {
+        topicBadge.classList.add('hidden');
+      }
+
+      const examBadge = document.getElementById('exam-count-badge');
+      if (exams.length > 0) {
+        examBadge.textContent = String(exams.length);
+        examBadge.classList.remove('hidden');
+      } else {
+        examBadge.classList.add('hidden');
+      }
+    }
+
+    function renderStats() {
+      let totalDone = 0;
+      let totalAll = 0;
+      weeks.forEach(w => {
+        (w.items || []).forEach(it => {
+          totalAll++;
+          if (it.done) totalDone++;
+        });
+      });
+      const pct = totalAll ? Math.round((totalDone / totalAll) * 100) : 0;
+      document.getElementById('stat-total-pct').textContent = pct + '%';
+      document.getElementById('stat-total-fraction').textContent = totalDone + ' / ' + totalAll;
+      document.getElementById('stat-total-bar').style.width = pct + '%';
+
+      const curW = weeks[activeWeekIdx] || { id: 'W1', name: '', items: [] };
+      const curDone = (curW.items || []).filter(i => i.done).length;
+      const curAll = (curW.items || []).length;
+      document.getElementById('active-week-pill').textContent = curW.id + ' 进行中';
+      document.getElementById('stat-cur-week').textContent = curW.id;
+      document.getElementById('stat-cur-fraction').textContent = curDone + ' / ' + curAll;
+      document.getElementById('stat-cur-title').textContent = curW.name;
+
+      const stageDefs = [
+        { label: '基础 W1–4', slice: weeks.slice(0, 4) },
+        { label: '进阶 W5–8', slice: weeks.slice(4, 8) },
+        { label: '冲刺 W9–12', slice: weeks.slice(8, 12) }
+      ];
+      document.getElementById('stat-stages').innerHTML = stageDefs.map(st => {
+        let d = 0, a = 0;
+        st.slice.forEach(w => (w.items || []).forEach(it => { a++; if (it.done) d++; }));
+        const sp = a ? Math.round((d / a) * 100) : 0;
+        return '<div class="space-y-1">' +
+          '<div class="flex items-center justify-between text-xs">' +
+            '<span class="text-[var(--muted-foreground)]">' + escHtml(st.label) + '</span>' +
+            '<span class="font-mono tabular-nums">' + d + '/' + a + '</span>' +
+          '</div>' +
+          '<div class="w-full h-1.5 rounded-full bg-[var(--border)] overflow-hidden">' +
+            '<div class="h-full rounded-full bg-[var(--primary)]" style="width:' + sp + '%"></div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderWeekGrid() {
+      const grid = document.getElementById('week-grid');
+      grid.innerHTML = weeks.map((w, idx) => {
+        const items = w.items || [];
+        const d = items.filter(i => i.done).length;
+        const a = items.length;
+        const p = a ? Math.round((d / a) * 100) : 0;
+        const isSel = !showAllWeeks && idx === selectedWeekIdx;
+        const borderCls = isSel
+          ? 'border-[var(--primary)] ring-1 ring-[var(--primary)] bg-[var(--card)]'
+          : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]';
+
+        let dotHtml = '';
+        if (a > 0 && d === a) {
+          dotHtml = '<span class="text-xs font-bold text-[var(--success)]">✓</span>';
+        } else if (d > 0) {
+          dotHtml = '<span class="w-2 h-2 rounded-full bg-[var(--primary)]"></span>';
+        }
+
+        return '<button type="button" data-week-idx="' + idx + '" class="text-left p-3 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-2.5 ' + borderCls + '">' +
+          '<div class="flex items-center justify-between gap-1">' +
+            '<span class="text-sm font-semibold font-mono">' + escHtml(w.id) + '</span>' +
+            dotHtml +
+          '</div>' +
+          '<div class="space-y-1.5">' +
+            '<div class="w-full h-1.5 rounded-full bg-[var(--border)] overflow-hidden">' +
+              '<div class="h-full rounded-full bg-[var(--primary)]" style="width:' + p + '%"></div>' +
+            '</div>' +
+            '<div class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">' + d + '/' + a + '</div>' +
+          '</div>' +
+        '</button>';
+      }).join('');
+
+      grid.querySelectorAll('button[data-week-idx]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          selectedWeekIdx = Number(this.getAttribute('data-week-idx'));
+          showAllWeeks = false;
+          renderWeekGrid();
+          renderTaskPanel();
+        });
+      });
+    }
+
+    function renderTaskItems(items) {
+      return (items || []).map(it => {
+        const parsed = parseTaskLabel(it.text);
+        const checkIcon = it.done
+          ? '<span class="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">' +
+              '<svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>' +
+            '</span>'
+          : '<span class="w-5 h-5 rounded-full border-2 border-[var(--border)] shrink-0"></span>';
+
+        const textCls = it.done ? 'text-sm text-[var(--muted-foreground)]' : 'text-sm text-[var(--foreground)]';
+        const tagBadge = parsed.tag
+          ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">' + escHtml(parsed.tag) + '</span>'
+          : '';
+
+        return '<div class="flex items-center justify-between gap-3 py-2.5 px-3 rounded-xl hover:bg-[var(--secondary)] transition">' +
+          '<div class="flex items-center gap-3 min-w-0">' +
+            checkIcon +
+            '<span class="' + textCls + ' break-words">' + escHtml(parsed.text) + '</span>' +
+          '</div>' +
+          tagBadge +
+        '</div>';
+      }).join('');
+    }
+
+    function renderTaskPanel() {
+      const badge = document.getElementById('panel-week-badge');
+      const title = document.getElementById('panel-week-title');
+      const count = document.getElementById('panel-week-count');
+      const toggleBtn = document.getElementById('btn-toggle-all');
+      const container = document.getElementById('task-list-container');
+
+      toggleBtn.textContent = showAllWeeks ? '单周视图' : '展开全部';
+
+      if (showAllWeeks) {
+        badge.textContent = 'W1–W12';
+        title.textContent = '全部周任务清单';
+        let d = 0, a = 0;
+        weeks.forEach(w => (w.items || []).forEach(i => { a++; if (i.done) d++; }));
+        count.textContent = d + ' / ' + a;
+
+        container.innerHTML = weeks.map(w => {
+          const wd = (w.items || []).filter(i => i.done).length;
+          const wa = (w.items || []).length;
+          return '<div class="py-3 first:pt-0 last:pb-0 border-b last:border-b-0 border-[var(--card-border)] space-y-2">' +
+            '<div class="flex items-center justify-between px-3 pt-1">' +
+              '<div class="flex items-center gap-2 min-w-0">' +
+                '<span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[var(--secondary)]">' + escHtml(w.id) + '</span>' +
+                '<span class="text-sm font-semibold truncate">' + escHtml(w.name) + '</span>' +
+              '</div>' +
+              '<span class="text-xs font-mono text-[var(--muted-foreground)]">' + wd + '/' + wa + '</span>' +
+            '</div>' +
+            '<div>' + renderTaskItems(w.items) + '</div>' +
+          '</div>';
+        }).join('');
+      } else {
+        const w = weeks[selectedWeekIdx] || { id: 'W1', name: '', items: [] };
+        const wd = (w.items || []).filter(i => i.done).length;
+        const wa = (w.items || []).length;
+        badge.textContent = w.id;
+        title.textContent = w.name;
+        count.textContent = wd + ' / ' + wa;
+        container.innerHTML = renderTaskItems(w.items);
+      }
+    }
+
+    function copyText(text, onDone) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone).catch(() => fallbackCopy(text, onDone));
+      } else {
+        fallbackCopy(text, onDone);
+      }
+    }
+
+    function fallbackCopy(text, onDone) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      if (onDone) onDone();
+    }
+
+    // ---- Knowledge Handbook ----
+    const MODULE_ORDER = [
+      'Java 核心',
+      'Spring Web',
+      'MySQL 实战',
+      '持久层与事务',
+      '鉴权与安全',
+      '并发与锁',
+      'Redis 实战',
+      'MQ 与测试',
+      '部署与 AI'
+    ];
+
+    function getTopicModule(t) {
+      return t.module || t.category || t.week || '其他';
+    }
+
+    function getFilteredTopics() {
+      const q = knowledgeQuery.trim().toLowerCase();
+      return topics.filter(t => {
+        if (knowledgeModuleFilter !== 'ALL' && getTopicModule(t) !== knowledgeModuleFilter) return false;
+        if (!q) return true;
+        const hay = [
+          t.title,
+          getTopicModule(t),
+          t.week,
+          t.summary,
+          t.code,
+          asArr(t.points).join(' '),
+          asArr(t.tips).join(' '),
+          asArr(t.pitfalls).join(' '),
+          t.interview
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function ensureKnowledgeScaffold() {
+      const root = document.getElementById('view-knowledge');
+      if (knowledgeInitialized) return;
+      knowledgeInitialized = true;
+
+      if (topics.length === 0) {
+        root.innerHTML =
+          '<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl py-12 px-6 text-center">' +
+            '<h2 class="text-base font-semibold">暂无知识点</h2>' +
+            '<p class="text-sm text-[var(--muted-foreground)] mt-1">待对话写入知识卡片</p>' +
+          '</section>';
+        return;
+      }
+
+      root.innerHTML =
+        '<div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">' +
+          '<div id="kn-module-pills" class="flex flex-wrap items-center gap-1.5"></div>' +
+          '<div class="relative sm:w-64 shrink-0">' +
+            '<input id="kn-search-input" type="search" placeholder="搜索知识点、注解、API..." ' +
+              'class="w-full rounded-xl bg-[var(--card)] border border-[var(--border)] px-3.5 py-1.5 text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]" />' +
+          '</div>' +
+        '</div>' +
+        '<div class="lg:grid lg:grid-cols-12 lg:gap-5 items-start">' +
+          '<div id="kn-list-col" class="lg:col-span-4 space-y-2"></div>' +
+          '<div id="kn-detail-col" class="lg:col-span-8"></div>' +
+        '</div>';
+
+      document.getElementById('kn-search-input').addEventListener('input', function () {
+        knowledgeQuery = this.value;
+        mobileReadingTopic = false;
+        renderKnowledgeBody();
+      });
+    }
+
+    function renderKnowledgeView() {
+      ensureKnowledgeScaffold();
+      if (topics.length === 0) return;
+
+      const present = [];
+      topics.forEach(t => {
+        const m = getTopicModule(t);
+        if (m && present.indexOf(m) === -1) present.push(m);
+      });
+      const orderedModules = MODULE_ORDER.filter(m => present.indexOf(m) !== -1)
+        .concat(present.filter(m => MODULE_ORDER.indexOf(m) === -1));
+
+      const pills = ['ALL'].concat(orderedModules);
+      const pillsBox = document.getElementById('kn-module-pills');
+      pillsBox.innerHTML = pills.map(m => {
+        const active = knowledgeModuleFilter === m;
+        const cls = active
+          ? 'px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer shrink-0'
+          : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--primary)] cursor-pointer shrink-0';
+        const label = m === 'ALL' ? ('全部 ' + topics.length) : m;
+        return '<button type="button" data-kn-mod="' + escHtml(m) + '" class="transition ' + cls + '">' + escHtml(label) + '</button>';
+      }).join('');
+
+      pillsBox.querySelectorAll('button[data-kn-mod]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          knowledgeModuleFilter = this.getAttribute('data-kn-mod');
+          mobileReadingTopic = false;
+          renderKnowledgeView();
+        });
+      });
+
+      renderKnowledgeBody();
+    }
+
+    function renderKnowledgeBody() {
+      const listCol = document.getElementById('kn-list-col');
+      const detailCol = document.getElementById('kn-detail-col');
+      if (!listCol || !detailCol) return;
+
+      const filtered = getFilteredTopics();
+      if (filtered.length === 0) {
+        listCol.className = 'lg:col-span-12';
+        listCol.innerHTML =
+          '<div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl py-10 px-6 text-center text-sm text-[var(--muted-foreground)]">' +
+            '没有匹配的知识点' +
+          '</div>';
+        detailCol.className = 'hidden';
+        detailCol.innerHTML = '';
+        return;
+      }
+
+      let activeIdx = filtered.findIndex(t => t.id === selectedTopicId);
+      if (activeIdx === -1) {
+        activeIdx = 0;
+        selectedTopicId = filtered[0].id;
+      }
+      const topic = filtered[activeIdx];
+      const modName = getTopicModule(topic);
+
+      if (sidebarCollapsed) {
+        listCol.className = mobileReadingTopic ? 'hidden' : 'lg:hidden space-y-2';
+        detailCol.className = mobileReadingTopic ? 'lg:col-span-12' : 'hidden lg:block lg:col-span-12';
+      } else {
+        listCol.className = (mobileReadingTopic ? 'hidden lg:block' : 'block') +
+          ' lg:col-span-4 space-y-2 lg:sticky lg:top-6 lg:max-h-[680px] lg:overflow-y-auto lg:pr-1.5 thin-scroll';
+        detailCol.className = (mobileReadingTopic ? 'block' : 'hidden lg:block') + ' lg:col-span-8';
+      }
+
+      listCol.innerHTML = filtered.map(t => {
+        const isSel = t.id === topic.id;
+        const cardCls = isSel
+          ? 'border-[var(--primary)] ring-1 ring-[var(--primary)] bg-[var(--card)]'
+          : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]';
+        return '<button type="button" data-topic-id="' + escHtml(t.id) + '" class="w-full text-left p-3.5 rounded-xl border transition cursor-pointer space-y-1.5 ' + cardCls + '">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-xs text-[var(--muted-foreground)] truncate">' + escHtml(getTopicModule(t)) + '</span>' +
+            (t.week ? '<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-[var(--secondary)] text-[var(--foreground)] shrink-0">' + escHtml(t.week) + '</span>' : '') +
+          '</div>' +
+          '<div class="text-sm font-semibold leading-snug">' + escHtml(t.title) + '</div>' +
+        '</button>';
+      }).join('');
+
+      listCol.querySelectorAll('button[data-topic-id]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          selectedTopicId = this.getAttribute('data-topic-id');
+          mobileReadingTopic = true;
+          renderKnowledgeBody();
+          if (window.innerWidth < 1024) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            detailCol.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
+      });
+
+      const pointsArr = asArr(topic.points);
+      const tipsArr = asArr(topic.tips);
+      const pitfallsArr = asArr(topic.pitfalls);
+
+      const codeHtml = topic.code
+        ? '<div class="space-y-2">' +
+            '<div class="flex items-center justify-between">' +
+              '<span class="text-sm font-semibold">工程标准写法</span>' +
+              '<button id="btn-copy-topic-code" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer">复制代码</button>' +
+            '</div>' +
+            '<pre class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 text-xs font-mono overflow-x-auto thin-scroll text-[var(--code-foreground)] leading-relaxed"><code>' + escHtml(topic.code) + '</code></pre>' +
+          '</div>'
+        : '';
+
+      const pointsHtml = pointsArr.length > 0
+        ? '<div class="space-y-2">' +
+            '<h3 class="text-sm font-semibold">核心用法</h3>' +
+            '<ul class="space-y-2 text-sm leading-relaxed text-[var(--foreground)]">' +
+              pointsArr.map(p => '<li class="flex items-start gap-2"><span class="text-[var(--primary)] font-bold shrink-0">•</span><span class="min-w-0">' + formatRich(p) + '</span></li>').join('') +
+            '</ul>' +
+          '</div>'
+        : '';
+
+      const tipsHtml = tipsArr.length > 0
+        ? '<div class="rounded-xl border border-[var(--primary)] bg-[var(--secondary)] p-4 space-y-2">' +
+            '<h3 class="text-sm font-semibold text-[var(--primary)]">实战带教 Tips</h3>' +
+            '<ul class="space-y-2 text-sm leading-relaxed text-[var(--foreground)]">' +
+              tipsArr.map(p => '<li class="flex items-start gap-2"><span class="text-[var(--primary)] font-bold shrink-0">▸</span><span class="min-w-0">' + formatRich(p) + '</span></li>').join('') +
+            '</ul>' +
+          '</div>'
+        : '';
+
+      const pitfallsHtml = pitfallsArr.length > 0
+        ? '<div class="rounded-xl border border-[var(--border)] border-l-4 border-l-[var(--warning)] p-4 space-y-2">' +
+            '<h3 class="text-sm font-semibold">常见翻车坑</h3>' +
+            '<ul class="space-y-1.5 text-sm leading-relaxed text-[var(--foreground)]">' +
+              pitfallsArr.map(p => '<li class="flex items-start gap-2"><span class="text-[var(--warning)] font-bold shrink-0">!</span><span class="min-w-0">' + formatRich(p) + '</span></li>').join('') +
+            '</ul>' +
+          '</div>'
+        : '';
+
+      const interviewHtml = topic.interview
+        ? '<div class="rounded-xl bg-[var(--secondary)] p-4 space-y-2">' +
+            '<span class="inline-block px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--card)] text-[var(--primary)]">面试快答</span>' +
+            '<div class="text-sm leading-relaxed whitespace-pre-line">' + formatRich(topic.interview) + '</div>' +
+          '</div>'
+        : '';
+
+      const prevTopic = activeIdx > 0 ? filtered[activeIdx - 1] : null;
+      const nextTopic = activeIdx < filtered.length - 1 ? filtered[activeIdx + 1] : null;
+
+      detailCol.innerHTML =
+        '<article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-6 space-y-5">' +
+          '<div class="flex items-center justify-between gap-2 lg:hidden pb-2 border-b border-[var(--card-border)]">' +
+            '<button id="btn-kn-back" type="button" class="px-3 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">← 返回列表</button>' +
+            '<span class="text-xs font-mono text-[var(--muted-foreground)]">' + (activeIdx + 1) + ' / ' + filtered.length + '</span>' +
+          '</div>' +
+          '<header class="space-y-2">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="px-2.5 py-0.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">' + escHtml(modName) + '</span>' +
+                (topic.week ? '<span class="px-2.5 py-0.5 rounded-lg text-xs font-mono font-semibold bg-[var(--secondary)] text-[var(--foreground)]">' + escHtml(topic.week) + '</span>' : '') +
+              '</div>' +
+              '<button id="btn-kn-toggle-sidebar" type="button" class="hidden lg:inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer">' +
+                (sidebarCollapsed ? '展开目录' : '收起目录') +
+              '</button>' +
+            '</div>' +
+            '<h2 class="text-lg font-bold tracking-tight">' + escHtml(topic.title) + '</h2>' +
+          '</header>' +
+          '<div class="p-3.5 rounded-xl bg-[var(--secondary)] text-sm leading-relaxed">' + formatRich(topic.summary) + '</div>' +
+          codeHtml +
+          pointsHtml +
+          tipsHtml +
+          pitfallsHtml +
+          interviewHtml +
+          '<footer class="pt-3 border-t border-[var(--card-border)] flex items-center justify-between gap-3">' +
+            (prevTopic
+              ? '<button id="btn-kn-prev" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 cursor-pointer truncate max-w-[48%]">← ' + escHtml(prevTopic.title) + '</button>'
+              : '<span></span>') +
+            (nextTopic
+              ? '<button id="btn-kn-next" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 cursor-pointer truncate max-w-[48%]">' + escHtml(nextTopic.title) + ' →</button>'
+              : '<span></span>') +
+          '</footer>' +
+        '</article>';
+
+      const toggleSidebarBtn = document.getElementById('btn-kn-toggle-sidebar');
+      if (toggleSidebarBtn) {
+        toggleSidebarBtn.addEventListener('click', () => {
+          sidebarCollapsed = !sidebarCollapsed;
+          renderKnowledgeBody();
+        });
+      }
+
+      const backBtn = document.getElementById('btn-kn-back');
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          mobileReadingTopic = false;
+          renderKnowledgeBody();
+        });
+      }
+
+      const copyCodeBtn = document.getElementById('btn-copy-topic-code');
+      if (copyCodeBtn) {
+        copyCodeBtn.addEventListener('click', () => {
+          copyText(topic.code || '', () => {
+            copyCodeBtn.textContent = '已复制 ✓';
+            setTimeout(() => {
+              const b = document.getElementById('btn-copy-topic-code');
+              if (b) b.textContent = '复制代码';
+            }, 1600);
+          });
+        });
+      }
+
+      function scrollActiveIntoSidebar() {
+        const activeBtn = listCol.querySelector('[data-topic-id="' + selectedTopicId + '"]');
+        if (activeBtn && !sidebarCollapsed) {
+          activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+
+      const prevBtn = document.getElementById('btn-kn-prev');
+      if (prevBtn && prevTopic) {
+        prevBtn.addEventListener('click', () => {
+          selectedTopicId = prevTopic.id;
+          renderKnowledgeBody();
+          detailCol.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          scrollActiveIntoSidebar();
+        });
+      }
+
+      const nextBtn = document.getElementById('btn-kn-next');
+      if (nextBtn && nextTopic) {
+        nextBtn.addEventListener('click', () => {
+          selectedTopicId = nextTopic.id;
+          renderKnowledgeBody();
+          detailCol.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          scrollActiveIntoSidebar();
+        });
+      }
+    }
+
+    // ---- Exams Center ----
+    const BASE_VOCAB = [
+      '@RestController', '@RequestMapping', '@GetMapping', '@PostMapping', '@PutMapping', '@DeleteMapping',
+      '@PathVariable', '@RequestBody', '@RequestParam', '@Valid', '@NotBlank', '@NotNull', '@NotEmpty',
+      '@Email', '@Size', '@Min', '@Max', '@Service', '@Component', '@Configuration', '@Bean', '@Mapper',
+      '@RestControllerAdvice', '@ExceptionHandler', '@Slf4j', '@Data', '@RequiredArgsConstructor',
+      '@NoArgsConstructor', '@AllArgsConstructor', '@Transactional', '@TableName', '@TableId', 'IdType.AUTO',
+      '@WebMvcTest', '@MockitoBean', '@ExtendWith', 'MockitoExtension.class', '@Mock', '@InjectMocks',
+      '@Test', '@BeforeEach', 'Assertions.assertEquals', 'Assertions.assertThrows', 'MockMvc',
+      'public', 'private', 'final', 'return', 'throw new', 'IllegalArgumentException', 'BizException',
+      'Result', 'Result.success', 'Result.error', 'String', 'Long', 'Integer', 'Boolean',
+      'BigDecimal', 'BigDecimal.ZERO', 'RoundingMode.HALF_UP', 'LocalDateTime',
+      'List', 'ArrayList', 'Map', 'HashMap', 'Set', 'HashSet', 'Optional', 'Objects.equals',
+      'StringUtils.hasText', 'Collections.emptyList()', 'Collectors.toList()', 'Collectors.toMap',
+      'Collectors.groupingBy', 'LambdaQueryWrapper', 'LambdaUpdateWrapper', 'Page',
+      'getOrDefault', 'removeIf', 'compareTo', 'log.info', 'log.warn', 'log.error', 'log.debug',
+      'SELECT', 'FROM', 'INNER JOIN', 'LEFT JOIN', 'WHERE', 'GROUP BY', 'HAVING', 'ORDER BY',
+      'DESC', 'ASC', 'LIMIT', 'OFFSET', 'COUNT(*)', 'VARCHAR(200)', 'BIGINT UNSIGNED', 'DATETIME',
+      'DEFAULT CURRENT_TIMESTAMP', 'git rm --cached', 'git pull --rebase'
+    ];
+
+    function buildQuestionVocab(q) {
+      const seen = new Set(BASE_VOCAB);
+      const list = BASE_VOCAB.slice();
+      const src = (q.code || '') + '\n' + (q.prompt || '');
+      const matches = src.match(/@[A-Za-z_]\w*|\b[A-Za-z_][A-Za-z0-9_]{2,}\b/g) || [];
+      matches.forEach(tok => {
+        if (!seen.has(tok)) {
+          seen.add(tok);
+          list.push(tok);
+        }
+      });
+      return list;
+    }
+
+    function formatCodeIndent(raw) {
+      const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+      let depth = 0;
+      return lines.map(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return '';
+        const leadingClose = /^[\}\)\]]/.test(trimmed) ? 1 : 0;
+        const curDepth = Math.max(0, depth - leadingClose);
+        const out = '    '.repeat(curDepth) + trimmed;
+        const opens = (trimmed.match(/\{/g) || []).length;
+        const closes = (trimmed.match(/\}/g) || []).length;
+        depth = Math.max(0, depth + opens - closes);
+        return out;
+      }).join('\n');
+    }
+
+    function enhanceEditor(ta, sugBox, vocab, storeKey) {
+      let currentMatches = [];
+      let currentTokenStart = 0;
+      let currentTokenEnd = 0;
+
+      function hideSuggestions() {
+        currentMatches = [];
+        if (sugBox) {
+          sugBox.classList.add('hidden');
+          sugBox.innerHTML = '';
+        }
+      }
+
+      function updateSuggestions() {
+        if (!sugBox) return;
+        if (ta.selectionStart !== ta.selectionEnd) {
+          hideSuggestions();
+          return;
+        }
+        const pos = ta.selectionStart;
+        const before = ta.value.slice(0, pos);
+        const m = before.match(/(@[A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_.]*)$/);
+        if (!m) {
+          hideSuggestions();
+          return;
+        }
+        const tok = m[1];
+        if (!tok.startsWith('@') && tok.length < 2) {
+          hideSuggestions();
+          return;
+        }
+        const qLower = tok.toLowerCase();
+        const qNoAt = qLower.replace(/^@/, '');
+        const starts = [];
+        const contains = [];
+        for (let i = 0; i < vocab.length; i++) {
+          const cand = vocab[i];
+          if (cand === tok) continue;
+          const cLower = cand.toLowerCase();
+          const cNoAt = cLower.replace(/^@/, '');
+          if (tok.startsWith('@')) {
+            if (!cand.startsWith('@')) continue;
+            if (cLower.startsWith(qLower)) starts.push(cand);
+            else if (cLower.includes(qNoAt)) contains.push(cand);
+          } else {
+            if (cLower.startsWith(qLower) || cNoAt.startsWith(qNoAt)) starts.push(cand);
+            else if (cLower.includes(qLower)) contains.push(cand);
+          }
+        }
+        const matches = starts.concat(contains).slice(0, 6);
+        if (matches.length === 0) {
+          hideSuggestions();
+          return;
+        }
+        currentMatches = matches;
+        currentTokenStart = pos - tok.length;
+        currentTokenEnd = pos;
+
+        sugBox.innerHTML = matches.map((cand, idx) => {
+          const badgeCls = idx === 0
+            ? 'px-2 py-1 rounded-lg text-xs font-mono bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer inline-flex items-center gap-1.5'
+            : 'px-2 py-1 rounded-lg text-xs font-mono bg-[var(--secondary)] text-[var(--foreground)] hover:border-[var(--primary)] border border-[var(--border)] cursor-pointer';
+          const hint = idx === 0 ? '<span class="opacity-80">Tab</span>' : '';
+          return '<button type="button" data-sug-idx="' + idx + '" class="' + badgeCls + '">' +
+            '<span>' + escHtml(cand) + '</span>' + hint +
+          '</button>';
+        }).join('');
+        sugBox.classList.remove('hidden');
+
+        sugBox.querySelectorAll('button[data-sug-idx]').forEach(btn => {
+          btn.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            const idx = Number(this.getAttribute('data-sug-idx'));
+            applyCompletion(currentMatches[idx]);
+          });
+        });
+      }
+
+      function applyCompletion(word) {
+        if (!word) return;
+        const val = ta.value;
+        const nextVal = val.slice(0, currentTokenStart) + word + val.slice(currentTokenEnd);
+        ta.value = nextVal;
+        const newPos = currentTokenStart + word.length;
+        ta.setSelectionRange(newPos, newPos);
+        setAns(storeKey, ta.value);
+        hideSuggestions();
+        ta.focus();
+      }
+
+      ta.addEventListener('input', function () {
+        setAns(storeKey, ta.value);
+        updateSuggestions();
+      });
+
+      ta.addEventListener('click', updateSuggestions);
+      ta.addEventListener('blur', function () {
+        setTimeout(hideSuggestions, 120);
+      });
+
+      ta.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          if (currentMatches.length > 0) {
+            e.preventDefault();
+            hideSuggestions();
+          }
+          return;
+        }
+
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          if (!e.shiftKey && currentMatches.length > 0 && ta.selectionStart === ta.selectionEnd) {
+            applyCompletion(currentMatches[0]);
+            return;
+          }
+          const start = ta.selectionStart;
+          const end = ta.selectionEnd;
+          const val = ta.value;
+          if (start === end && !e.shiftKey) {
+            ta.value = val.slice(0, start) + '    ' + val.slice(end);
+            ta.setSelectionRange(start + 4, start + 4);
+          } else {
+            const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+            const lineEndIdx = val.indexOf('\n', end);
+            const lineEnd = lineEndIdx === -1 ? val.length : lineEndIdx;
+            const block = val.slice(lineStart, lineEnd);
+            const lines = block.split('\n');
+            let deltaStart = 0;
+            let deltaTotal = 0;
+            const newLines = lines.map((ln, idx) => {
+              if (e.shiftKey) {
+                const m = ln.match(/^( {1,4}|\t)/);
+                const rem = m ? m[0].length : 0;
+                if (idx === 0) deltaStart = -rem;
+                deltaTotal -= rem;
+                return ln.slice(rem);
+              } else {
+                if (idx === 0) deltaStart = 4;
+                deltaTotal += 4;
+                return '    ' + ln;
+              }
+            });
+            ta.value = val.slice(0, lineStart) + newLines.join('\n') + val.slice(lineEnd);
+            const newS = Math.max(lineStart, start + deltaStart);
+            const newE = Math.max(newS, end + deltaTotal);
+            ta.setSelectionRange(newS, newE);
+          }
+          setAns(storeKey, ta.value);
+          updateSuggestions();
+          return;
+        }
+
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const start = ta.selectionStart;
+          const end = ta.selectionEnd;
+          const val = ta.value;
+          const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+          const curLine = val.slice(lineStart, start);
+          const indentMatch = curLine.match(/^[ \t]*/);
+          const baseIndent = indentMatch ? indentMatch[0] : '';
+          const charBefore = start > 0 ? val[start - 1] : '';
+          const charAfter = end < val.length ? val[end] : '';
+
+          if (charBefore === '{' && charAfter === '}') {
+            const insert = '\n' + baseIndent + '    \n' + baseIndent;
+            ta.value = val.slice(0, start) + insert + val.slice(end);
+            const cursorPos = start + 1 + baseIndent.length + 4;
+            ta.setSelectionRange(cursorPos, cursorPos);
+          } else {
+            const extra = charBefore === '{' ? '    ' : '';
+            const insert = '\n' + baseIndent + extra;
+            ta.value = val.slice(0, start) + insert + val.slice(end);
+            const cursorPos = start + insert.length;
+            ta.setSelectionRange(cursorPos, cursorPos);
+          }
+          setAns(storeKey, ta.value);
+          hideSuggestions();
+          return;
+        }
+
+        const pairs = { '{': '}', '(': ')', '[': ']', '"': '"' };
+        const closers = ['}', ')', ']', '"'];
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        const val = ta.value;
+
+        if (closers.includes(e.key) && start === end && val[start] === e.key) {
+          e.preventDefault();
+          ta.setSelectionRange(start + 1, start + 1);
+          return;
+        }
+
+        if (Object.prototype.hasOwnProperty.call(pairs, e.key)) {
+          e.preventDefault();
+          const closeChar = pairs[e.key];
+          const selected = val.slice(start, end);
+          ta.value = val.slice(0, start) + e.key + selected + closeChar + val.slice(end);
+          if (start === end) {
+            ta.setSelectionRange(start + 1, start + 1);
+          } else {
+            ta.setSelectionRange(start + 1, end + 1);
+          }
+          setAns(storeKey, ta.value);
+          updateSuggestions();
+        }
+      });
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function renderExamsView() {
+      const root = document.getElementById('view-exams');
+
+      if (exams.length === 0) {
+        const slotsHtml = weeks.map(w => (
+          '<div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between gap-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="font-mono text-sm font-semibold">' + escHtml(w.id) + '</span>' +
+              '<span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">待出题</span>' +
+            '</div>' +
+            '<div class="text-sm text-[var(--muted-foreground)] truncate">' + escHtml(w.name) + '</div>' +
+          '</div>'
+        )).join('');
+
+        root.innerHTML =
+          '<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl py-10 px-6 text-center">' +
+            '<div class="w-12 h-12 rounded-2xl bg-[var(--secondary)] text-[var(--muted-foreground)] mx-auto mb-3 flex items-center justify-center">' +
+              '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+                '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>' +
+                '<rect x="9" y="3" width="6" height="4" rx="1"/>' +
+                '<path d="M9 14l2 2 4-4"/>' +
+              '</svg>' +
+            '</div>' +
+            '<h2 class="text-base font-semibold">暂无测验</h2>' +
+            '<p class="text-sm text-[var(--muted-foreground)] mt-1">待新对话写入题目</p>' +
+          '</section>' +
+          '<section class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">' + slotsHtml + '</section>';
+        return;
+      }
+
+      if (selectedExamIdx >= exams.length) selectedExamIdx = 0;
+      const exam = exams[selectedExamIdx];
+      if (timerExamId !== exam.id) {
+        stopTimer();
+        timerExamId = exam.id;
+        timerRemainingSec = (Number(exam.durationMinutes) || 30) * 60;
+      }
+
+      const pillsHtml = exams.map((ex, i) => {
+        const active = i === selectedExamIdx;
+        const cls = active
+          ? 'px-3.5 py-1.5 rounded-xl text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
+          : 'px-3.5 py-1.5 rounded-xl text-sm bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer';
+        const scoreTag = (ex.score !== null && ex.score !== undefined)
+          ? '<span class="ml-1.5 font-mono text-xs opacity-90">' + escHtml(ex.score) + '分</span>'
+          : '';
+        return '<button type="button" data-exam-idx="' + i + '" class="transition ' + cls + '">' +
+          escHtml(ex.week || ('测验 ' + (i + 1))) + scoreTag +
+        '</button>';
+      }).join('');
+
+      const hasScore = exam.score !== null && exam.score !== undefined;
+      const scoreBanner = hasScore
+        ? '<div class="p-4 rounded-xl bg-[var(--secondary)] flex flex-wrap items-center justify-between gap-3">' +
+            '<div class="flex items-center gap-3">' +
+              '<span class="text-2xl font-bold font-mono tabular-nums">' + escHtml(exam.score) + ' 分</span>' +
+              '<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--card)] text-[var(--foreground)]">' +
+                (exam.passed ? '通过' : '待巩固') +
+              '</span>' +
+            '</div>' +
+            (exam.summaryFeedback ? '<p class="text-sm text-[var(--foreground)] w-full mt-1">' + formatRich(exam.summaryFeedback) + '</p>' : '') +
+          '</div>'
+        : '';
+
+      const questionsHtml = (exam.questions || []).map((q, qi) => {
+        const storeKey = 'pulsehub_wb_' + exam.id + '_' + q.id;
+        const currentAns = getAns(storeKey, q.userAnswer || '');
+        const codeBlock = q.code
+          ? '<pre class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 text-xs font-mono overflow-x-auto thin-scroll text-[var(--code-foreground)] leading-relaxed"><code>' + escHtml(q.code) + '</code></pre>'
+          : '';
+
+        let inputHtml = '';
+        if (Array.isArray(q.options) && q.options.length > 0) {
+          inputHtml = '<div class="space-y-2" data-choice-group="' + escHtml(storeKey) + '">' +
+            q.options.map(opt => {
+              const picked = currentAns === opt;
+              const optCls = picked
+                ? 'border-[var(--primary)] ring-1 ring-[var(--primary)] bg-[var(--secondary)]'
+                : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]';
+              return '<button type="button" data-opt-val="' + escHtml(opt) + '" class="w-full text-left p-3 rounded-xl border text-sm transition cursor-pointer ' + optCls + '">' +
+                formatRich(opt) +
+              '</button>';
+            }).join('') +
+          '</div>';
+        } else {
+          const isCode = q.type === 'code';
+          const rowCount = isCode ? 8 : 5;
+          const toolbar = isCode
+            ? '<div class="flex items-center justify-between gap-2">' +
+                '<span class="text-xs text-[var(--muted-foreground)]">Tab 补全 / 缩进 · Enter 自动对齐 · 支持 {} () "" 配对</span>' +
+                '<button type="button" data-fmt-for="' + escHtml(storeKey) + '" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer">整理缩进</button>' +
+              '</div>'
+            : '';
+          inputHtml = '<div class="space-y-1.5">' +
+            toolbar +
+            '<textarea rows="' + rowCount + '" spellcheck="false" data-ans-key="' + escHtml(storeKey) + '" data-q-idx="' + qi + '" placeholder="在此输入作答（支持 Tab 缩进与关键字补全）..." ' +
+              'class="w-full rounded-xl bg-[var(--background)] border border-[var(--border)] p-3 text-sm font-mono leading-relaxed text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] thin-scroll">' +
+              escHtml(currentAns) +
+            '</textarea>' +
+            '<div data-suggest-box="' + escHtml(storeKey) + '" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5"></div>' +
+          '</div>';
+        }
+
+        const reviewHtml = (q.feedback || q.referenceAnswer)
+          ? '<div class="pt-3 border-t border-[var(--card-border)] space-y-2 text-sm">' +
+              (q.feedback ? '<div><span class="font-semibold">批改：</span>' + formatRich(q.feedback) + '</div>' : '') +
+              (q.referenceAnswer
+                ? '<details class="group"><summary class="cursor-pointer text-xs font-medium text-[var(--primary)] select-none">查看参考答案</summary>' +
+                    '<pre class="mt-2 bg-[var(--background)] border border-[var(--border)] rounded-xl p-3 text-xs font-mono overflow-x-auto whitespace-pre-wrap text-[var(--code-foreground)]">' + escHtml(q.referenceAnswer) + '</pre>' +
+                  '</details>'
+                : '') +
+            '</div>'
+          : '';
+
+        return '<article class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3.5">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-2">' +
+              '<span class="font-mono text-sm font-semibold">Q' + (qi + 1) + '</span>' +
+              (q.tag ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--muted-foreground)]">' + escHtml(q.tag) + '</span>' : '') +
+            '</div>' +
+            (q.points ? '<span class="text-xs font-mono text-[var(--muted-foreground)]">' + escHtml(q.points) + ' 分</span>' : '') +
+          '</div>' +
+          '<div class="text-sm leading-relaxed whitespace-pre-line">' + formatRich(q.prompt) + '</div>' +
+          codeBlock +
+          inputHtml +
+          reviewHtml +
+        '</article>';
+      }).join('');
+
+      root.innerHTML =
+        '<div class="flex flex-wrap items-center gap-2">' + pillsHtml + '</div>' +
+        '<section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">' +
+          '<div class="flex flex-wrap items-center justify-between gap-3">' +
+            '<h2 class="text-base font-semibold">' + escHtml(exam.title || (exam.week + ' 周测')) + '</h2>' +
+            '<div class="flex items-center gap-2.5">' +
+              '<button id="btn-exam-timer" type="button" class="px-3 py-1.5 rounded-xl text-xs font-mono bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer">' +
+                '⏱ ' + formatTime(timerRemainingSec) +
+              '</button>' +
+              '<button id="btn-copy-answers" type="button" class="px-3.5 py-1.5 rounded-xl text-sm font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">' +
+                '复制答卷' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          scoreBanner +
+        '</section>' +
+        '<section class="space-y-4">' + questionsHtml + '</section>';
+
+      root.querySelectorAll('button[data-exam-idx]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          selectedExamIdx = Number(this.getAttribute('data-exam-idx'));
+          renderExamsView();
+        });
+      });
+
+      root.querySelectorAll('textarea[data-ans-key]').forEach(ta => {
+        const key = ta.getAttribute('data-ans-key');
+        const qi = Number(ta.getAttribute('data-q-idx'));
+        const q = (exam.questions || [])[qi] || {};
+        const sugBox = root.querySelector('[data-suggest-box="' + key + '"]');
+        const vocab = buildQuestionVocab(q);
+        enhanceEditor(ta, sugBox, vocab, key);
+      });
+
+      root.querySelectorAll('button[data-fmt-for]').forEach(btn => {
+        btn.addEventListener('click', function () {
+          const key = this.getAttribute('data-fmt-for');
+          const ta = root.querySelector('textarea[data-ans-key="' + key + '"]');
+          if (!ta) return;
+          ta.value = formatCodeIndent(ta.value);
+          setAns(key, ta.value);
+          ta.focus();
+        });
+      });
+
+      root.querySelectorAll('[data-choice-group]').forEach(group => {
+        const key = group.getAttribute('data-choice-group');
+        group.querySelectorAll('button[data-opt-val]').forEach(btn => {
+          btn.addEventListener('click', function () {
+            setAns(key, this.getAttribute('data-opt-val'));
+            renderExamsView();
+          });
+        });
+      });
+
+      const timerBtn = document.getElementById('btn-exam-timer');
+      if (timerBtn) {
+        timerBtn.addEventListener('click', function () {
+          if (timerInterval) {
+            stopTimer();
+            timerBtn.textContent = '⏱ ' + formatTime(timerRemainingSec) + ' (已暂停)';
+          } else {
+            timerBtn.textContent = '⏱ ' + formatTime(timerRemainingSec);
+            timerInterval = setInterval(() => {
+              if (timerRemainingSec > 0) timerRemainingSec--;
+              const el = document.getElementById('btn-exam-timer');
+              if (el) el.textContent = '⏱ ' + formatTime(timerRemainingSec);
+              if (timerRemainingSec <= 0) stopTimer();
+            }, 1000);
+          }
+        });
+      }
+
+      const copyBtn = document.getElementById('btn-copy-answers');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          const lines = ['# ' + (exam.title || (exam.week + ' 周测')) + ' · 我的答卷', ''];
+          (exam.questions || []).forEach((q, qi) => {
+            const key = 'pulsehub_wb_' + exam.id + '_' + q.id;
+            const ans = getAns(key, q.userAnswer || '').trim() || '（未作答）';
+            lines.push('## Q' + (qi + 1) + (q.tag ? ' [' + q.tag + ']' : ''));
+            lines.push(ans);
+            lines.push('');
+          });
+          copyText(lines.join('\n'), () => {
+            copyBtn.textContent = '已复制 ✓';
+            setTimeout(() => {
+              const b = document.getElementById('btn-copy-answers');
+              if (b) b.textContent = '复制答卷';
+            }, 1800);
+          });
+        });
+      }
+    }
+
+    document.getElementById('tab-btn-progress').addEventListener('click', () => {
+      currentTab = 'progress';
+      syncTabButtons();
+    });
+    document.getElementById('tab-btn-knowledge').addEventListener('click', () => {
+      currentTab = 'knowledge';
+      syncTabButtons();
+      renderKnowledgeView();
+    });
+    document.getElementById('tab-btn-exams').addEventListener('click', () => {
+      currentTab = 'exams';
+      syncTabButtons();
+      renderExamsView();
+    });
+    document.getElementById('btn-toggle-all').addEventListener('click', () => {
+      showAllWeeks = !showAllWeeks;
+      renderWeekGrid();
+      renderTaskPanel();
+    });
+
+    syncTabButtons();
+    renderStats();
+    renderWeekGrid();
+    renderTaskPanel();
+  })();
+  </script>
+</body>
+</html>

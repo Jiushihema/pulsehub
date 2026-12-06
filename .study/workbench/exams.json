@@ -1,0 +1,76 @@
+{
+  "exams": [
+    {
+      "id": "exam-w1-w2-catchup",
+      "week": "W1–W3",
+      "title": "阶段综合测验 01 · W1–W2 + 补课全套 + W3 基础 SQL",
+      "durationMinutes": 30,
+      "status": "graded",
+      "score": 55,
+      "passed": false,
+      "summaryFeedback": "总分 **55/100（待巩固）**。亮点：排错直觉强，W1 防空常量前置、SLF4J 异常日志级别判断、Debug 主键回填以及未学过的事务异常吞掉推演都很准！核心失分集中在 **Spring 构造器注入与 `@Valid @RequestBody` 手写不熟**、**`Map.getOrDefault` + `BigDecimal` 不可变组合**、**SLF4J `{}` 占位符原理** 以及 **SQL `GROUP BY` 分组维度与物理外键**。消化完这几块再做一次短复测即可稳过！",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "bug",
+          "tag": "抓 Bug",
+          "points": 20,
+          "prompt": "下面是一段社区「活动红包结算」的业务代码（共 20 行）。请找出其中隐藏的 **4 处问题**（含 **3 个运行期/逻辑 Bug** + **1 处日志规范隐患**），逐条写出：① 出错行号/位置；② 会导致什么后果及根因；③ 正确改法。",
+          "code": " 1  @Slf4j\n 2  @Service\n 3  public class RewardService {\n 4      public Map<String, BigDecimal> settleRewards(List<RewardRecord> records) {\n 5          for (RewardRecord r : records) {\n 6              if (r.getAmount() == null || r.getAmount().compareTo(BigDecimal.ZERO) <= 0) {\n 7                  records.remove(r);\n 8              }\n 9          }\n10          Map<String, BigDecimal> totals = new HashMap<>();\n11          for (RewardRecord r : records) {\n12              if (r.getStatus().equals(\"APPROVED\")) {\n13                  BigDecimal current = totals.getOrDefault(r.getUserId(), BigDecimal.ZERO);\n14                  current.add(r.getAmount());\n15                  log.debug(\"已累加用户奖励: \" + r.getUserId());\n16              }\n17          }\n18          return totals;\n19      }\n20  }",
+          "options": [],
+          "userAnswer": "5：这里的for循环会导致迭代器获取不到正确的对象，可以新建一个迭代器，然后手动改迭代器\n12：应该改成\"APPROVED\".equals,会有空指针报错\n14：应该是total来add\n15：这里应该写log.info",
+          "feedback": "**得分：11 / 20**。\n- 第 5 行（4/5，粗心漏看/表述略简）：方向正确，记住报错名是 `ConcurrentModificationException`（fail-fast），用 `it.remove()` 或 `records.removeIf(...)`。\n- 第 12 行（5/5）：完全正确，常量前置防 NPE。\n- 第 13~14 行（2/5，**概念错误**）：`totals` 是 `Map` 没有 `.add()` 方法；真正的两连坑是 **`BigDecimal` 不可变**（`current.add(...)` 必须接返回值）+ **`getOrDefault` 只读不写**（必须 `totals.put(r.getUserId(), current.add(r.getAmount()))` 写回）。\n- 第 15 行（0/5，**概念错误**）：循环内明细用 `debug` 没错，真正的隐患是用 **`+` 拼接字符串** 而不是 `{}` 占位符，关掉 DEBUG 也会白耗性能。",
+          "referenceAnswer": "1. 第 5~8 行：增强 for 中直接调用 records.remove(r) 会抛 ConcurrentModificationException（fail-fast）。改用 Iterator.remove() 或 records.removeIf(...)。\n2. 第 12 行：r.getStatus().equals(\"APPROVED\") 在 status 为 null 时报 NPE。改为 \"APPROVED\".equals(r.getStatus())。\n3. 第 13~14 行：BigDecimal 不可变且 Map.getOrDefault 只读不写，totals 永远为空。改为 totals.put(r.getUserId(), current.add(r.getAmount()))（或 totals.merge(r.getUserId(), r.getAmount(), BigDecimal::add)）。\n4. 第 15 行：log.debug 用 + 拼接字符串，即使线上关闭 DEBUG 也会提前拼接耗性能。改为 log.debug(\"已累加用户奖励: {}\", r.getUserId())。"
+        },
+        {
+          "id": "q2",
+          "type": "trace",
+          "tag": "读报错定位",
+          "points": 20,
+          "prompt": "阅读下方 **两段真实风格的报错信息**，分别回答问题：\n\n**【场景 A（10 分）】** 请求 `GET /api/coupons/101` 时触发异常栈（见代码框上半部分）：\n1. 用读栈法指出**真正报错的业务代码位置**（类名与行号）和直接原因；\n2. 结合 Spring IoC 原理，推断 `CouponController` 或 `CouponService` 中最可能写了哪 **2 种错误写法** 导致 `this.couponMapper` 为 `null`，并说明正确改法。\n\n**【场景 B（10 分）】** 在 `CouponControllerTest` 中测 `POST /api/coupons/claim`（传 `{\"code\":\"VIP2026\",\"notifyEmail\":null}`，期望校验拦截返回 `code=400`），却断言失败（见代码框下半部分）：\n为什么测试期待 `400` 却实际返回了 `200`？请分别从 **DTO 校验注解** 和 **Controller 方法参数** 两个角度指出可能原因与修复方案。",
+          "code": "=== 场景 A：运行时报错栈 ===\njakarta.servlet.ServletException: Request processing failed: java.lang.NullPointerException: Cannot invoke \"com.pulsehub.mapper.CouponMapper.selectById(java.io.Serializable)\" because \"this.couponMapper\" is null\n    at org.springframework.web.servlet.FrameworkServlet.processRequest(FrameworkServlet.java:1022)\n    at org.springframework.web.servlet.FrameworkServlet.doGet(FrameworkServlet.java:903)\n    ... 38 more\nCaused by: java.lang.NullPointerException: Cannot invoke \"com.pulsehub.mapper.CouponMapper.selectById(java.io.Serializable)\" because \"this.couponMapper\" is null\n    at com.pulsehub.service.CouponService.getCoupon(CouponService.java:28)\n    at com.pulsehub.controller.CouponController.detail(CouponController.java:19)\n    at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n    ... 41 more\n\n=== 场景 B：MockMvc 测试报错与 DTO 定义 ===\njava.lang.AssertionError: JSON path \"$.code\" expected:<400> but was:<200>\nMockHttpServletResponse:\n    Status = 200\n    Body   = {\"code\":200,\"msg\":\"success\",\"data\":null}\n\n// ClaimCouponRequest.java\n@Data\npublic class ClaimCouponRequest {\n    @NotBlank(message = \"券码不能为空\")\n    private String code;\n    @Email(message = \"通知邮箱格式不正确\")\n    private String notifyEmail;\n}",
+          "options": [],
+          "userAnswer": "A：应该是service没有注入mapper吧，所以报了空指针错误。原理的话，首先是注入方式用的是构造器注入还是注解，这好像是不是不一样？我不太记得了，\n\nB:email有问题，没有写notblank，注解我不理解，这里没写有参构造器啊，还要加一个noagrsconstractor的注解吗？",
+          "feedback": "**得分：7 / 20**。\n- 场景 A（3/10，**粗心漏看 + 概念错误**）：看出了 `couponMapper` 没注入导致 NPE，但① 漏写了具体定位 `CouponService.java:28`（由 `CouponController.java:19` 调用）；② 没点出最典型的错误——在 Controller 里**手动 `new CouponService()`** 脱离了 Spring 容器，或 Service 声明了字段却忘了写构造器注入/Mapper 漏 `@Mapper`。\n- 场景 B（4/10，**概念错误**）：抓准了 `@Email` 漏加 `@NotBlank`（因为 `@Email` 默认允许 `null`）；但第二个角度答偏到了 `@NoArgsConstructor`——真正漏掉的是 Controller 方法参数前必须加 **`@Valid`** 才会触发 DTO 校验。",
+          "referenceAnswer": "【场景 A】\n1. 定位：看 Caused by 第一行自己包代码 -> CouponService.java:28（由 CouponController.java:19 调用），原因是 this.couponMapper 为 null 触发 NPE。\n2. 两种常见错法与改法：\n   ① Controller 中手动 new CouponService()，对象不在 Spring 容器里，Spring 不会给它注入 couponMapper。改为 private final CouponService + 构造器注入，并确保 CouponService 贴了 @Service。\n   ② CouponService 里声明了 couponMapper 但忘了构造器注入（或漏加 @RequiredArgsConstructor/@Autowired），或 CouponMapper 漏 @Mapper。\n\n【场景 B】\n1. DTO 角度：@Email 默认允许 null，notifyEmail 必填必须同时加 @NotBlank。\n2. Controller 角度：方法参数前漏加了 @Valid（应为 @Valid @RequestBody ClaimCouponRequest req），导致所有校验注解不生效。"
+        },
+        {
+          "id": "q3",
+          "type": "code",
+          "tag": "手写微实战",
+          "points": 25,
+          "prompt": "请闭卷完成以下两小问（忽略 `import` 语句）：\n\n**【Part A · 手写 Controller（15 分）】**\n给 PulseHub 新增「发表帖子评论」接口：\n- 请求方式与路径：`POST /api/posts/{postId}/comments`\n- 入参 JSON：`{\"content\": \"写得真清楚\"}`（已有 DTO `CreateCommentRequest`，内含 `@NotBlank private String content;`）\n- 已有 Spring Bean `CommentService`（含方法 `Comment createComment(Long postId, CreateCommentRequest req)`）和统一返回类 `Result<T>`（`Result.success(data)`）。\n请手写完整 `CommentController` 类（约 12~15 行），要求：\n1. 贴齐类注解与构造器注入（禁止 `new CommentService()`）；\n2. 正确接收路径参数 `postId`、JSON 请求体并触发 `@Valid` 校验；\n3. 调用 Service 后用 `@Slf4j` 打 1 行规范 `INFO` 日志（记录 `postId` 和新评论 `id`），最后返回 `Result.success(...)`。\n\n**【Part B · 手写业务 SQL（10 分）】**\n表结构见代码框。请写 **1 条 SQL**：查询「**已发布帖子**的评论数排行榜」，输出列为 `post_id`、`title`、`comment_count`，只统计**至少有 1 条评论**的已发布帖子，按评论数从高到低排序，取前 **5** 条。",
+          "code": "-- 已有表结构（供 Part B 参考）\n-- posts(id, user_id, title, content, status, created_at, updated_at)  -- status: 1=已发布, 0=草稿\n-- comments(id, post_id, user_id, content, created_at)",
+          "options": [],
+          "userAnswer": "@Restcontroller\n@RequestMapping(\"/api/posts\")\npublic class CommentController(){\n@Autowired\nprivate CommentService commentservice;\n@Postmapping(\"{postId}/comments\")\npublic Result<T> getCommnet(@Valid @Pathvariable Interger postId,CreateCommentRequest ccr){\nResult<T> r=commentservice.createComment(postId,ccr);\nlog.info(“记录：{} ，新评论：{}”，r.getdata.getcomment,r.getdata.getpostId);\nreturn r;\n\n}\n\nselect post_id pid,title,count(*) comment_count from posts p join comment c p.id=c.post_id where status=1 group by c.id order by comment_count asc limit 5",
+          "feedback": "**得分：12 / 25**（Part A 7/15 + Part B 5/10）。\n- **Part A（概念错误 + 粗心漏看）**：① 类上漏 `@Slf4j`，且类名后不能带 `()`；② 题目要求构造器注入，不要用字段 `@Autowired`；③ **最关键**：`@Valid` 贴错到了 `postId` 前，而 `CreateCommentRequest` 前漏了 **`@Valid @RequestBody`**（漏 `@RequestBody` 收到的字段全为 `null`）；④ 返回类型应写具体泛型 `Result<Comment>`，Service 返回的是 `Comment`，需用 `Result.success(comment)` 包装；⑤ `log.info` 用 `{}` 很好，但方法调用需带 `()`。\n- **Part B（概念错误 + 粗心漏看）**：① **核心错误**：`GROUP BY c.id` 会按每条评论单独成组（每组计数全是 1），排行榜按帖子统计必须 **`GROUP BY p.id, p.title`**；② `JOIN comments c` 漏了表名 `s` 和关键字 **`ON`**；③ 从高到低应为 **`DESC`**（写成了 `ASC`）；④ 别名应为 `p.id AS post_id`。",
+          "referenceAnswer": "// Part A\n@Slf4j\n@RestController\n@RequestMapping(\"/api/posts\")\npublic class CommentController {\n    private final CommentService commentService;\n\n    public CommentController(CommentService commentService) {\n        this.commentService = commentService;\n    }\n\n    @PostMapping(\"/{postId}/comments\")\n    public Result<Comment> createComment(@PathVariable Long postId,\n                                         @Valid @RequestBody CreateCommentRequest req) {\n        Comment comment = commentService.createComment(postId, req);\n        log.info(\"发表评论成功, postId={}, commentId={}\", postId, comment.getId());\n        return Result.success(comment);\n    }\n}\n\n-- Part B\nSELECT p.id AS post_id, p.title, COUNT(c.id) AS comment_count\nFROM posts p\nINNER JOIN comments c ON p.id = c.post_id\nWHERE p.status = 1\nGROUP BY p.id, p.title\nORDER BY comment_count DESC\nLIMIT 5;"
+        },
+        {
+          "id": "q4",
+          "type": "design",
+          "tag": "工程场景与取舍",
+          "points": 20,
+          "prompt": "结合真实后端开发场景，简明扼要回答下面 3 个工程决策题：\n\n**1. 测试分层取舍（7 分）**\n测 `CommentService` 时用 `@ExtendWith(MockitoExtension.class)` + `@Mock`，而测 `CommentController` 时用 `@WebMvcTest` + `@MockitoBean` + `MockMvc`。请说明：\n(a) 为什么测 Controller 不能直接 `new CommentController(mockService)` 调方法，而非要用 `MockMvc`？\n(b) 为什么测 Service 时要用 `@Mock` 替掉 Mapper，而不是直接连本地 MySQL 跑？\n\n**2. 日志级别与堆栈规范（7 分）**\n在 `GlobalExceptionHandler` 中遇到下面两种异常，分别该用什么日志级别（`debug`/`info`/`warn`/`error`），以及**要不要把异常对象 `e` 传给日志方法**？请说明理由：\n- 情况 A：前端传空参数触发 `MethodArgumentNotValidException`（或业务抛 `IllegalArgumentException(\"用户名已存在\")`）；\n- 情况 B：线上接口突然抛未知 `NullPointerException`（被兜底 `@ExceptionHandler(Exception.class)` 捕获）。\n\n**3. 建表规范审查（6 分）**\n同事写的活动表 DDL 中有下面两处写法，请分别指出它们在生产项目中的问题及推荐改法：\n- `title TEXT NOT NULL`（活动标题，最多 100 字）\n- `FOREIGN KEY (creator_id) REFERENCES users(id)`",
+          "code": "",
+          "options": [],
+          "userAnswer": "1.a我觉得是可以测spring的一部分调用，而不是直走Java\nb.连本地mysql可能会造成脏数据污染\n2.a warn，不需要传，b error   传e\n3title用var限制，第二个看不懂",
+          "feedback": "**得分：12 / 20**。\n- 第 1 题（5/7）：方向非常准！1a 可具体点出测的是 HTTP 路由、`@RequestBody` JSON 解析、`@Valid` 校验和全局异常兜底；1b 除了防脏数据，还有执行快、可精准模拟查不到/抛异常分支。\n- 第 2 题（5.5/7，**粗心漏看**）：判断完全正确！仅漏写了题目要求的“理由”（A 是预期内用户/业务拒绝，防刷屏报警；B 是系统未知 Bug，必须打完整堆栈定位）。\n- 第 3 题（1.5/6，**概念未吃透**）：短文本改 `VARCHAR(100)` 方向对（因 `TEXT` 存在溢出页且不能直接建普通索引）；物理外键 `FOREIGN KEY` 在聊天讲评里已帮你彻底讲透。",
+          "referenceAnswer": "1. (a) 直接 new Controller 绕过了 Spring MVC，测不到 HTTP 路由、@RequestBody 反序列化、@Valid 校验和 @RestControllerAdvice 兜底；MockMvc 可在内存里完整走通 Web 链路。\n   (b) 单元测试要快、可重复、隔离环境；连本地 MySQL 慢且容易脏数据污染，也不好精准模拟查不到/异常分支。\n2. 情况 A 用 log.warn 且不传异常对象 e（只打摘要），因属预期内校验/业务拦截，避免堆栈刷屏误报警；情况 B 用 log.error(\"系统未知异常\", e) 传 e 打完整堆栈，因属非预期系统 Bug，需告警并定位代码行。\n3. ① title 改 VARCHAR(100) NOT NULL（短文本用 TEXT 会走溢出页、无法直接建普通索引且临时表排序开销大）。② 删掉物理 FOREIGN KEY，保留 creator_id BIGINT NOT NULL + 普通索引，由 Java 业务代码维护关联（外键在高并发下易引发锁冲突、级联隐患且不支持分库分表）。"
+        },
+        {
+          "id": "q5",
+          "type": "oral",
+          "tag": "间隔复习 + 边界探测",
+          "points": 15,
+          "prompt": "请快速闭卷作答以下 3 小题（第 3 题为下周前瞻探测，**不会直接写“不知道”，严禁临时查资料**）：\n\n**1. Git 与 Debug 细节（5 分）**\n(a) 不小心把含本地密码的 `application-local.properties` `git commit` 了一次，后来把它写进 `.gitignore`，但修改它时 `git status` 依然显示已修改。为什么？怎么用 1 条 Git 命令解除追踪但保留本地文件？\n(b) IDEA 断点 Debug 时，`userMapper.insert(newUser)` 刚按 `F8` 走完，`newUser.getId()` 变成了数据库自增的 `5`，但 `newUser.getCreatedAt()` 仍是 `null`（表字段已设 `DEFAULT CURRENT_TIMESTAMP`）。为什么？\n\n**2. Lombok 与 Stream 细节（5 分）**\n(a) 某 DTO 原本只贴了 `@Data`，同事为了测试方便顺手加了 `@AllArgsConstructor`，结果接口收 POST JSON 时 Jackson 反序列化突然报错。为什么？补哪个注解可解决？\n(b) 执行完 `names.stream().filter(s -> s.length() > 3).toList();` 后，原列表 `names` 里的短字符串会被删掉吗？为什么？\n\n**3. 边界探测 · 事务直觉（5 分，不会直接写“不知道”）**\n在「A 给 B 转账 100 元」方法里（步骤 1：A 余额 -100；步骤 2：B 余额 +100）：\n(a) 如果步骤 1 成功后、步骤 2 执行前突然抛 `RuntimeException`，不加数据库事务会出什么严重后果？\n(b) 如果给方法加了 `@Transactional`，但开发者在方法内部写了 `try { ... } catch (Exception e) { log.error(\"失败\", e); }` 把异常吞掉且没有重新抛出，你猜测事务还能回滚吗？为什么？",
+          "code": "",
+          "options": [],
+          "userAnswer": "1.我忘了，remove cache？？b：因为只会传主键\n2.noargsconstaractor    b：不会  3.b没收到，a的钱也没了    这个好像有问题 ，好像是不行的，因为异常被处理就没了，没被处理才会往上一级传递",
+          "feedback": "**得分：13 / 15**（全卷最稳的一题！）。\n- 1a（1/2.5，记忆模糊）：准确命令是 `git rm --cached 文件名`，原因是 `.gitignore` 只对未追踪文件生效。\n- 1b（2.5/2.5）：精准！JDBC `getGeneratedKeys()` 默认只回填自增主键。\n- 2a/2b（4/5，表述略简）：`@NoArgsConstructor`（注意拼写）和“不会”都全对！记住原理：① 写了有参构造器后默认无参构造被覆盖，Jackson 反序列化需要无参构造器；② Stream 不改原集合，必须接返回值。\n- 3a/3b（5/5，**前瞻直觉极佳！**）：还没学 `@Transactional` 就凭直觉推出“异常被 catch 吞掉没往外抛，外层代理看不到异常就无法回滚”，这正是 Spring 事务失效的面试最高频考点！",
+          "referenceAnswer": "1. (a) .gitignore 只对未追踪（untracked）文件生效，已 commit 的文件仍在追踪列表里。命令：git rm --cached application-local.properties。\n   (b) MySQL/JDBC 的 getGeneratedKeys() 默认只把自增主键 id 回填到 Java 对象，不会把 DEFAULT CURRENT_TIMESTAMP 查回来。\n2. (a) 加了 @AllArgsConstructor 后不再生成默认无参构造器，Jackson 反序列化 JSON 需先调无参构造器。补 @NoArgsConstructor。\n   (b) 不会。Stream 不修改原集合，产出新列表，不接返回值结果会被直接丢弃。\n3. (a) A 扣了 100 元落库但 B 没收到，账目不一致平白丢钱。\n   (b) 不能回滚。Spring @Transactional 靠 AOP 代理捕获方法抛出的异常触发回滚；异常被内部 try-catch 吞掉后代理以为执行成功，直接 COMMIT。"
+        }
+      ]
+    }
+  ]
+}
