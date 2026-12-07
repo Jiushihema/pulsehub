@@ -71,6 +71,66 @@
           "referenceAnswer": "1. (a) .gitignore 只对未追踪（untracked）文件生效，已 commit 的文件仍在追踪列表里。命令：git rm --cached application-local.properties。\n   (b) MySQL/JDBC 的 getGeneratedKeys() 默认只把自增主键 id 回填到 Java 对象，不会把 DEFAULT CURRENT_TIMESTAMP 查回来。\n2. (a) 加了 @AllArgsConstructor 后不再生成默认无参构造器，Jackson 反序列化 JSON 需先调无参构造器。补 @NoArgsConstructor。\n   (b) 不会。Stream 不修改原集合，产出新列表，不接返回值结果会被直接丢弃。\n3. (a) A 扣了 100 元落库但 B 没收到，账目不一致平白丢钱。\n   (b) 不能回滚。Spring @Transactional 靠 AOP 代理捕获方法抛出的异常触发回滚；异常被内部 try-catch 吞掉后代理以为执行成功，直接 COMMIT。"
         }
       ]
+    },
+    {
+      "id": "exam-retest-01",
+      "week": "复测 01",
+      "title": "第 1 轮定向短复测 · W1–W3 盲区回收（闭卷 + IDEA 单测）",
+      "durationMinutes": 15,
+      "status": "graded",
+      "score": 53,
+      "passed": false,
+      "summaryFeedback": "总分 **53 / 100（待巩固）**。真实亮点：IDEA 真机中 **Spring Controller + DTO 校验 + 构造器注入 + SLF4J `{}`** 一次性通过前 5 个 Web 切片单测（5/5 全绿），较上次有质的飞跃！核心失分集中在 **Q4 `Map` 按 Key 分组累加与循环穿透 NPE**、**Q2 SQL `SUM`/`GROUP BY`/`LIMIT` 语义**、**Q1 `new Service()` 与 `BigDecimal` 不可变**。另已采纳你的建议：后续不再闭卷考察低频 Git 命令。先把 `EventSignupService.sumRevenueByEvent` 调到 6/6 全绿，再花 3 分钟过掉 SQL 与 `new Service()` 两个逻辑点即可通过 W2！",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "bug",
+          "tag": "PR 代码审查",
+          "points": 20,
+          "prompt": "同事提交了一段「创作者批量提现净额核算并送审」的 Service 代码（共 21 行）。以下问题**就算开着 IDEA 也不会报红**，但上线必出事故。\n请找出其中隐藏的 **3 处问题**（**2 个线上逻辑/架构 Bug + 1 处日志规范隐患**），逐条写出：① 出错行号/位置；② 会导致什么后果及根因；③ 正确改法思路。\n*（闭卷评分说明：不抠拼写、大小写、少括号，思路与位置说对即满分。）*",
+          "code": " 1  @Slf4j\n 2  @Service\n 3  public class WithdrawBatchService {\n 4      private AuditService auditService = new AuditService();\n 5      public Map<Long, BigDecimal> settle(List<WithdrawItem> items, BigDecimal feeRate) {\n 6          Map<Long, BigDecimal> payoutMap = new HashMap<>();\n 7          if (items == null) {\n 8              return payoutMap;\n 9          }\n10          for (WithdrawItem item : items) {\n11              if (item != null && \"PENDING\".equals(item.getStatus()) && item.getAmount() != null) {\n12                  BigDecimal net = item.getAmount();\n13                  net.subtract(net.multiply(feeRate));\n14                  payoutMap.merge(item.getUserId(), net, BigDecimal::add);\n15                  log.debug(\"提现核算 userId=\" + item.getUserId() + \", net=\" + net);\n16              }\n17          }\n18          auditService.submitBatch(payoutMap);\n19          return payoutMap;\n20      }\n21  }",
+          "options": [],
+          "userAnswer": "首先是log地级别不对，应该是info（这种弱智问题就不要问了）\n其次是log里面不应该是加号，应该是{}占位符",
+          "feedback": "**得分：5 / 20**。\n- 第 15 行日志（5/6，**部分概念偏差**）：准确抓出 `+` 应改 `{}` 占位符，非常棒！但循环内逐条明细本来就该用 `log.debug`（改 `info` 会打爆线上磁盘），所以问题在拼字符串而非级别。\n- 第 4 行 `new AuditService()`（0/7，**粗心漏看 + 概念薄弱**）：手动 `new` 脱离 Spring 容器，内部注入的 Mapper 会是 `null` 导致线上 NPE。\n- 第 12~13 行 `net.subtract(...)`（0/7，**概念错误**）：`BigDecimal` 不可变，没接返回值导致不扣手续费直接资损。",
+          "referenceAnswer": "1. 第 4 行：手动 new AuditService() 脱离 Spring IoC 容器，内部依赖为 null 且 AOP 事务失效。改为 private final AuditService auditService; + 构造器注入。\n2. 第 12~13 行：BigDecimal 不可变，net.subtract(net.multiply(feeRate)) 丢弃返回值导致手续费白算。改为 net = net.subtract(net.multiply(feeRate));。\n3. 第 15 行：log.debug 用 + 拼字符串即使关闭 DEBUG 也会先拼接耗性能。改为 log.debug(\"提现核算 userId={}, net={}\", item.getUserId(), net);。"
+        },
+        {
+          "id": "q2",
+          "type": "code",
+          "tag": "业务 SQL 变体",
+          "points": 20,
+          "prompt": "表结构见下方代码框。请闭卷写 **1 条 MySQL 查询语句**（忽略大小写拼写细节，关键逻辑与关键字必须准确）：\n\n查询「**进行中**（`status = 1`）且**已有核销记录**的福利券活动」统计列表：\n1. 输出列为：`campaign_id`、`title`、`redeem_count`（核销张数）、`total_discount`（累计抵扣总金额）；\n2. 按**累计抵扣总金额从高到低**排序；若金额相同，按 **`campaign_id` 升序**兜底（防止翻页抖动）；\n3. 取**第 2 页**（每页 **5** 条）。",
+          "code": "-- coupon_campaigns(id, title, status, created_at)                 -- status: 1=进行中, 0=已下线\n-- coupon_redemptions(id, campaign_id, user_id, discount_amount, redeemed_at)",
+          "options": [],
+          "userAnswer": "select cr.campaign_id,cc.title,COUNT(*) as redeemed_at,COUNT(*) as total_discount from coupon_redemptions as cr join coupon_campaigns as cc on  cr.campaign_id=cc.id where cc.status=1 group by xxx order by campaign_id asc limit 5,10;",
+          "feedback": "**得分：11 / 20**。\n- `JOIN ... ON cr.campaign_id = cc.id`（5/5）与 `WHERE cc.status = 1`（3/3）全对，较上次进步明显！\n- `SELECT` 与 `GROUP BY`（1/6，**概念错误**）：统计总金额应用 `SUM(cr.discount_amount)` 而非 `COUNT(*)`（且第 1 个别名应为 `redeem_count`）；`GROUP BY` 铁律是把 `SELECT` 里没套聚合函数的列原样放进来，即 `GROUP BY cc.id, cc.title`。\n- `ORDER BY`（1/4，**粗心漏看**）：漏了主排序 `total_discount DESC`，只写了兜底的 `campaign_id asc`。\n- `LIMIT` 分页（1/2，**概念错误**）：套用了 Python 切片 `[5:10]` 思维；MySQL `LIMIT offset, size` 第二个参数是每页条数，第 2 页每页 5 条应为 `LIMIT 5, 5`（推荐 `LIMIT 5 OFFSET 5`）。",
+          "referenceAnswer": "SELECT cc.id AS campaign_id,\n       cc.title,\n       COUNT(cr.id) AS redeem_count,\n       SUM(cr.discount_amount) AS total_discount\nFROM coupon_campaigns cc\nINNER JOIN coupon_redemptions cr ON cc.id = cr.campaign_id\nWHERE cc.status = 1\nGROUP BY cc.id, cc.title\nORDER BY total_discount DESC, campaign_id ASC\nLIMIT 5 OFFSET 5;"
+        },
+        {
+          "id": "q3",
+          "type": "oral",
+          "tag": "排查快问快答",
+          "points": 20,
+          "prompt": "请闭卷简明回答以下 3 小题（不抠拼写，用人话说清原理和关键命令即可）：\n\n**1. 【W2 核心口述验收 · 8 分】**\n在 `PostController` 中写 `private PostService postService = new PostService();`，IDEA 编译全绿但上线极易触发 `NullPointerException`：\n(a) 最可能是哪个对象为 `null`？为什么？\n(b) 除此之外，自己 `new` 出的 Service 还会破坏 Spring 提供的哪些核心能力（至少说出 1 项）？\n\n**2. 【建表 Review · 7 分】**\n新表「用户举报记录表 `reports`」的 DDL 中出现了下面两处写法，请分别说明生产项目为什么不推荐，以及应该怎么改：\n- `reason_tag TEXT NOT NULL`（举报原因标签，最多 30 字）\n- `FOREIGN KEY (reporter_id) REFERENCES users(id)`\n\n**3. 【Git 急救 · 5 分】**\n不小心把含本地密码的 `local-secret.env` `git commit` 了一次，后来才把它写进 `.gitignore`，结果修改它时 `git status` 依然显示已修改。为什么？用哪 1 条 Git 命令可以解除追踪同时保留本地文件？",
+          "code": "",
+          "options": [],
+          "userAnswer": "1.可能是service为null，因为没有交给spring管理，可能没有注入mapper我猜测，不知道会破坏什么\n2.text改成varchar ，b不知道\n3.不记得，这个真的还要考一次吗？",
+          "feedback": "**得分：5 / 20**。\n- 第 1 题（3/8，**概念偏差**）：猜出没交给 Spring 管理、可能没注入 mapper 很准，但注意自己 `new` 出的 `postService` 本身不为 `null`，是它**内部的 `postMapper` 等依赖为 `null`**；此外还会破坏 Spring 的 AOP 动态代理（如 `@Transactional` 事务失效）与单例 Bean 管理。\n- 第 2 题（2/7，**概念未吃透**）：`TEXT` 改 `VARCHAR(30)` 方向对（因 `TEXT` 存在溢出页且不能直接建普通索引）；物理外键 `FOREIGN KEY` 会引发高并发父表锁冲突且不支持分库分表，生产中删掉外键只留普通索引。\n- 第 3 题（0/5）：已采纳你的吐槽——`git rm --cached` 这类低频 CLI 命令现查即可，**后续永久移出闭卷复考清单**。",
+          "referenceAnswer": "1. (a) 不是 postService 为 null，而是 postService 内部的 postMapper 等成员依赖为 null（因手动 new 脱离 Spring IoC 容器，Spring 不会注入依赖）。(b) 还会破坏 Spring AOP 动态代理（如 @Transactional 事务失效）与单例 Bean 管理。\n2. ① reason_tag 改 VARCHAR(30) NOT NULL（TEXT 会走溢出页且不能直接建普通索引）。② 删掉物理 FOREIGN KEY，保留 reporter_id BIGINT NOT NULL + 普通索引，由 Java 业务代码维护关联（外键在高并发下易加锁冲突且不支持分库分表）。\n3. .gitignore 只对未追踪文件生效；命令为 git rm --cached local-secret.env（后续不再闭卷复考该命令）。"
+        },
+        {
+          "id": "q4",
+          "type": "design",
+          "tag": "IDEA 真机实战",
+          "points": 40,
+          "prompt": "本题无需在网页工作台盲打长代码，请打开 **IDEA** 完成真实编译与自动化判题：\n\n1. 在 IDEA 中打开 `pulsehub/src/test/java/com/example/demo/practice/retest1/`，确认 **关闭 AI 整段生成**。\n2. 阅读并完成以下 3 处 `TODO`（`SignupRecord` 无需修改）：\n   - **TODO 1**（`SignupRequest.java`）：补齐参数校验注解；\n   - **TODO 2**（`EventSignupService.java`）：实现 `sumRevenueByEvent` 分组累加方法；\n   - **TODO 3**（`EventSignupController.java`）：实现 `POST /api/events/{eventId}/signups` 接口（构造器注入 + `@Valid @RequestBody` + `@Slf4j` 日志占位符 + `Result` 包装）。\n3. 运行 `Retest01GradingTest`（共 6 个测试），调到 **6/6 全绿**（若个别用例报红，请根据中文报错提示自行排查）。\n4. 完成后，在下方作答框填写你的运行结果（例如 `IDEA 6/6 全绿` 或遇到的问题），再点「复制答卷」提交；考官会直接读取你的 Java 源码文件复核代码规范与日志写法。",
+          "code": "// 练习目录：pulsehub/src/test/java/com/example/demo/practice/retest1/\n// 1. SignupRecord.java          （只读模型，无需修改）\n// 2. SignupRequest.java         （TODO 1：DTO 校验注解）\n// 3. EventSignupService.java    （TODO 2：BigDecimal + Map 分组累加）\n// 4. EventSignupController.java （TODO 3：REST 接口 + 构造器注入 + 日志）\n// 5. Retest01GradingTest.java   （6 个自动判题单测，右键直接 Run）",
+          "options": [],
+          "userAnswer": "java.lang.NullPointerException: Cannot invoke \"com.example.demo.practice.retest1.SignupRecord.getEventId()\" because \"rr\" is null\n\n\tat com.example.demo.practice.retest1.EventSignupService.sumRevenueByEvent(EventSignupService.java:53)\n\tat com.example.demo.practice.retest1.Retest01GradingTest.test6_sumRevenueByEvent(Retest01GradingTest.java:204)\n\n\n进程已结束，退出代码为 -1",
+          "feedback": "**得分：32 / 40**（自动化单测 25/30 + 源码人工复核 7/10）。\n- **Web 层 5/5 全绿（25/25）**：`SignupRequest` 与 `EventSignupController` 一次性通过 `test1`~`test5`！细节建议：`contactEmail` 改 `@NotBlank` 防纯空格，`Reg` 改小驼峰 `signup`。\n- **TODO 2 `test6` 失败（0/5）+ 源码规范（1/3，概念错误）**：`EventSignupService.sumRevenueByEvent`（L39–L55）存在 3 个逻辑 Bug：① L46 漏了 `!`，把 `\"CONFIRMED\"` 当脏数据跳过了；② L48 没写 `continue` 且 L53 `ans.put(...)` 在 `if/else` 外，导致 `rr == null` 时直接穿透报 NPE；③ L43/L51 用单个 `total` 变量累加所有活动，而不是按 `eventId` 分别从 `ans` 中取出累加写回。",
+          "referenceAnswer": "// EventSignupService.java -> sumRevenueByEvent\npublic Map<Long, BigDecimal> sumRevenueByEvent(List<SignupRecord> records) {\n    Map<Long, BigDecimal> revenueMap = new HashMap<>();\n    if (records == null || records.isEmpty()) {\n        return revenueMap;\n    }\n    for (SignupRecord r : records) {\n        if (r == null\n                || !\"CONFIRMED\".equals(r.getStatus())\n                || r.getEventId() == null\n                || r.getUnitPrice() == null\n                || r.getSeats() == null\n                || r.getSeats() <= 0) {\n            continue;\n        }\n        BigDecimal amount = r.getUnitPrice().multiply(BigDecimal.valueOf(r.getSeats()));\n        revenueMap.merge(r.getEventId(), amount, BigDecimal::add);\n    }\n    return revenueMap;\n}"
+        }
+      ]
     }
   ]
 }

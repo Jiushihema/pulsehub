@@ -41,8 +41,9 @@
 4. **出题与批改特殊规则（来自真实踩坑反馈）**：
    - **严禁换皮原题**：禁止对着 `NOTES_*.md` 把 `Order` 改名为 `RewardRecord` 原样凑题；必须出跨模块组合或真实线上变体（如 N+1、越权、分页边界、状态流转）。
    - **工作台盲打 vs IDEA 实操分工**：网页工作台里的代码填空只考 **3~8 行核心片段或 1 条 SQL**；超过 8 行的 Java 编码实战题，直接在 `pulsehub/src/test/java/com/example/demo/practice/` 下建骨架与自动判题单测，让学员在 IDEA 内享受正常提示与缩进写完。
-   - **闭卷评分宽容度**：闭卷文字作答**不扣拼写/大小写/漏括号分**（如 `@Restcontroller`、`Interger` 只要意思正确不扣分），只严格扣**开着 IDEA 也不报红但上线必出事故的逻辑/注解/架构错误**。
+   - **闭卷评分宽容度**：闭卷文字作答**不扣拼写/大小写/漏括号分**（如 `@Restcontroller`、`Interger` 只要意思正确不扣分），只严格扣**开着 IDEA 也不报红但上线必出事故的逻辑/注解/架构错误**；已采纳学员反馈，**永久不再闭卷考察低频 CLI 命令（如 `git rm --cached`）**。
 5. **快捷键习惯**：学员笔记本键盘 `End` 不好按，不强制纯键盘流，采用“从上往下先写注解 + `Shift+Enter` 换行 + 顺手左手快捷键与鼠标混用”。
+6. **单点总控接管**：即日起由**统一总控导师**单点统筹主线教学、出题批改、Code Review 与进度同步，不再拆多对话来回搬运上下文；对不切实际或偏离“3 个月拿实习 Offer”目标的需求可直接反驳并拉回主线。
 
 ---
 
@@ -59,32 +60,36 @@
 
 ---
 
-## 五、两条活跃对话的精确断点（新电脑直接从这里继续！）
+## 五、当前活跃断点（2026-12-07 回家电脑无缝接续）
 
-### 断点 A：主线陪跑导师（原对话 `d4b92624` · 停在 Week 3）
-1. **已做**：
-   - 写完 `pulsehub/src/main/resources/schema.sql`（3 张表 + 3 条核心 SQL），DBA Code Review 指出的细节**待顺手修正**（如第 75 行 `status = 4` 误写应改为 `1`、第 19 行标题 `title text` 改 `VARCHAR(200)`）。
-   - `User`、`UserMapper` 已接入真实 MySQL 与 MyBatis-Plus，并讲解了 JDBC → `application.properties` → `@TableName`/`@TableId(IdType.AUTO)` → `BaseMapper` 原理。
-2. **精确停留在的下一步**：
-   - 导师刚在 `d4b92624`（Step 198）讲完 **`LambdaQueryWrapper` 最常用 10 招**、`.and(w -> ...)` 括号嵌套、`selectOne` 多条抛错 vs `selectList`/`selectCount`，并布置了 **2 道 1 分钟现学现用小测**：
+### 今日已完成（2026-12-07）
+1. **第 1 轮定向短复测 `exam-retest-01`（得分 `53 / 100`，未通过待收尾）**：
+   - 试卷与批改记录已写入 `workbench/exams.json`，答案与评分细则在 `exams/.answers/exam-retest-01_answer.md`，IDEA 真机练习在 `pulsehub/src/test/java/com/example/demo/practice/retest1/`。
+   - **硬核突破**：`EventSignupController` + `SignupRequest` 在 IDEA 真机下 **5/5 Web 切片单测一次性全绿**，Spring Controller 构造器注入 + `@Valid @RequestBody` + SLF4J `{}` 占位符已彻底打通。
+   - **剩余失分点**：`EventSignupService.sumRevenueByEvent` 分组累加、`new Service()` 破坏 Spring IoC 与 AOP 代理、`BigDecimal` 不可变、以及 SQL 聚合/分组/分页细节。
+2. **下午专项补课 · MySQL 高频业务 SQL 全家桶**：
+   - 系统讲透并沉淀进工作台知识手册（`mysql-groupby-having`）：5 大聚合函数（`COUNT(*)`/`COUNT(col)`/`COUNT(DISTINCT)`/`SUM`/`AVG`/`MAX`/`MIN`）、`GROUP BY` 铁律（`SELECT` 中非聚合普通列全抄进 `GROUP BY`）、`WHERE`（分桶前筛原始行，对应 Java `for` 内 `if`）vs `HAVING`（分桶后筛聚合结果，对应 `Map` 累加后 `if`）、`INNER JOIN` vs `LEFT JOIN`（右表条件误放 `WHERE` 会退化）、`IS NULL`/`IS NOT NULL`、`IFNULL`/`COALESCE`、`ORDER BY ... DESC, id ASC`、`LIMIT size OFFSET offset`（纠正与 Python `[start:end]` 切片混淆）。
+   - 学员已完成 1 条多表 `JOIN + GROUP BY + LIMIT OFFSET` 练手 SQL（仅差补齐 `ORDER BY` 关键字与表名 `users` 拼写）。
+
+### 遗留未完现场（回家打开第一眼必看！）
+- **`EventSignupService.java` L51–52 处于未写完编译报错状态**：`pulsehub/src/test/java/com/example/demo/practice/retest1/EventSignupService.java` 下午改到一半停在半行（`rr.getOrDefault(...)` 和 `ans.put(rr.getEventId(),)`），刻意保留现场未代写，回家直接接着写完即可。
+- **`PROGRESS.md` 保持 `15 / 76` 未虚勾**：不以学时长或听懂充数，等回家完成 5 分钟验证后再勾选 W2 剩余 2 项。
+
+### 回家电脑接续精确顺序（拉取 `./pull_sync.ps1` 后直接照做）
+1. **Step 1（5 分钟收官 W2）**：
+   - 在 IDEA 修复 `EventSignupService.sumRevenueByEvent`（L51–52），把 `Retest01GradingTest` 调到 **6/6 全绿**；
+   - 随后闭卷完成 **1 条综合 SQL 变体（`SUM` + `GROUP BY` + `HAVING` + `ORDER BY` + `LIMIT OFFSET`）+ 2 句快问（`new Service()` 破坏什么、`BigDecimal` 不可变）**，通过后即勾选 `PROGRESS.md` W2 剩余 2 项。
+2. **Step 2（切回 W3 主线）**：
+   - 完成 `LambdaQueryWrapper` 2 道 1 分钟小练：
      1. 查 `status = 1` 且当 `keyword` 非空时按 `title` 模糊匹配，**只查 `id` 和 `title` 两列**，按 `createdAt` 倒序返回列表；
      2. 统计 `userId` 在 `List<Long> userIds` 内且 `status != 0` 的帖子条数。
-   - **做完这 2 句小练后**，紧接着开发 **Week 3 核心交付物**：`PulseHub` 帖子模块全链路（发帖、编辑、删帖、按用户分页列表、帖子评论）+ `Mapper` 集成测试。
-
-### 断点 B：周测与出题考官（原对话 `ab6cecad` · 停在阶段测验 01 复盘后）
-1. **已考**：第 1 套阶段综合测验 `exam-w1-w2-catchup`（记录完整保存在 `workbench/exams.json`），得分 **55 / 100（未通过，待巩固）**。
-2. **已展示亮点**：常量前置防 NPE、日志 `warn` 不传 `e` / `error` 传 `e`、Debug 主键回填原理、以及**未学事务即正确推导出“方法内 `try-catch` 吞掉异常会导致外层代理不回滚”**。
-3. **待开 10~15 分钟定向短复测回收的薄弱点（按急迫度）**：
-   - **P0**：Spring Controller 手写（`@Valid @RequestBody` 位置、构造器注入、手动 `new Service()` 导致内部 `mapper == null`）；
-   - **P0**：SQL `INNER JOIN ... ON` + `GROUP BY` 分组主体（按帖子 `p.id, p.title` 分组，不能按评论 `c.id`）+ `DESC` 排序；
-   - **P1**：`BigDecimal` 不可变接返回值 + `Map.getOrDefault` 写回（或 `Map.merge`）；
-   - **P1**：SLF4J `log.debug("...", x)` 用 `{}` 惰性求值避免未开级别时白拼接字符串；
-   - **P2**：短文本 `VARCHAR` vs `TEXT`、互联网不建物理 `FOREIGN KEY`、`git rm --cached`。
+   - 顺手清掉 3 处历史代码小债：`pom.xml` 删 `<scope>compile</scope>` 的多余 `testng` 依赖；`UserController`/`UserService` 删误写的 `throws IllegalAccessException` 及无用 import；`schema.sql` 修正 `posts.title` 为 `VARCHAR(200)` 与 `updated_time -> updated_at`。
+   - 开发 **Week 3 核心交付物**：`PulseHub` 帖子 + 评论全链路（发帖、编辑、删帖、按用户分页列表、帖子评论）+ `Mapper` 集成测试。
 
 ---
 
 ## 六、关键文件与对话存档索引
 - 学习进度唯一真源：`PROGRESS.md`
-- 网页工作台与交互测验：`workbench/index.html`（系统浏览器打开）、`workbench/template.html`、`workbench/knowledge.json`（34 篇全栈带教干货）、`workbench/exams.json`、`workbench/sync.ps1`
+- 网页工作台与交互测验：`workbench/index.html`（系统浏览器打开）、`workbench/template.html`、`workbench/knowledge.json`（35 篇全栈带教干货）、`workbench/exams.json`、`workbench/sync.ps1`
 - 笔记与答案：`NOTES_week1.md`、`NOTES_catchup.md`、`exams/.answers/`
 - 5 个完整历史对话原始存档：`.study_memory/transcripts/`
