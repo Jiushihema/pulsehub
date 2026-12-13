@@ -25,6 +25,7 @@ public  class UserService {
 
     public User createUser(CreateUserRequest createUserRequest) throws IllegalAccessException {
         LambdaQueryWrapper<User> query = new LambdaQueryWrapper<>();
+
         query.eq(User::getUsername,createUserRequest.getUsername());
         User existing = (User) userMapper.selectOne(query);
         if(existing!=null){
@@ -43,5 +44,7 @@ public  class UserService {
         }
         return user;
     }
+
+
 }
 

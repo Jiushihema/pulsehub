@@ -16,11 +16,11 @@ CREATE TABLE IF NOT EXISTS users (
 create table if not exists posts (
     id bigint primary key auto_increment comment '自增主键',
     user_id bigint not null comment '作者id',
-    title text not null comment '标题',
+    title VARCHAR(200) NOT NULL COMMENT '标题',
     content text not null comment '正文',
     status tinyint not null default 1 comment '发布状态，1发布 0草稿',
     created_at datetime not null default current_timestamp comment '创建时间',
-    updated_time datetime not null default  current_timestamp on update current_timestamp comment '更新时间'
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'
 );
 -- id (BIGINT 自增主键)
 -- user_id (BIGINT NOT NULL，作者ID)

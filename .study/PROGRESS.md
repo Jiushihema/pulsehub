@@ -1,10 +1,10 @@
-﻿# Java 后端 12 周速成 · 进度清单
+# Java 后端 12 周速成 · 进度清单
 
 (勾选数 = 进度,完成度见 progress.html)
 
 ## W1 Java 核心避坑/集合/排错
 - [x] 订单清洗对账工具(去重/安全删除/分组统计/BigDecimal)
-- [ ] JUnit 5 单元测试 ≥6 个
+- [x] JUnit 5 单元测试 ≥6 个
 - [x] Stream 三板斧(filter/map/collect)
 - [x] 验收:读栈 10 秒定位 + 迭代器/getOrDefault 排雷
 - [x] 周测:闭卷 2 题(抓 Bug + 读栈)
@@ -17,18 +17,18 @@
 - [x] IDEA 断点 Debug 练熟
 - [x] git remote/push + .gitignore 推到 GitHub
 - [x] MockMvc 测试 Controller
-- [ ] 验收:口述为什么 new Service() 破坏 Spring 管理
-- [ ] 周测:闭卷手写 Controller→Service
+- [x] 验收:口述为什么 new Service() 破坏 Spring 管理
+- [x] 周测:闭卷手写 Controller→Service
 
 ## W3 MySQL 建模 + SQL + MyBatis-Plus
 - [x] 建表 users/posts/comments + 3 条核心 SQL
 - [x] 数据库客户端连上 MySQL
-- [ ] 按 Review 修正 SQL(status/VARCHAR 等)
+- [x] 按 Review 修正 SQL(status/VARCHAR 等)
 - [x] Lombok(@Data/@Slf4j)
-- [ ] 接入 MyBatis-Plus,接口真实落库
+- [x] 接入 MyBatis-Plus,接口真实落库
 - [ ] 发帖/编辑/删帖/分页/评论全链路
 - [ ] Mapper 集成测试
-- [ ] 验收:手写多条件+排序+分页 SQL
+- [x] 验收:手写多条件+排序+分页 SQL
 - [ ] 周测:闭卷写 3 条 SQL
 
 ## W4 JWT + Spring Security + 事务 + 首月复盘

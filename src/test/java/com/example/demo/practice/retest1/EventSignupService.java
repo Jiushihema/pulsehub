@@ -48,8 +48,8 @@ public class EventSignupService {
                 continue;
             }else{
                 BigDecimal nowprice=rr.getUnitPrice().multiply(BigDecimal.valueOf(rr.getSeats()));
-                rr.getOrDefault(rr.getEventId(),BigDecimal.ZERO);
-                ans.put(rr.getEventId(),)
+                nowprice=nowprice.add(ans.getOrDefault(rr.getEventId(),BigDecimal.ZERO));
+                ans.put(rr.getEventId(),nowprice);
             }
 
         }

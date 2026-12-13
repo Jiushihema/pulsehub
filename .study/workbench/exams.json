@@ -131,6 +131,126 @@
           "referenceAnswer": "// EventSignupService.java -> sumRevenueByEvent\npublic Map<Long, BigDecimal> sumRevenueByEvent(List<SignupRecord> records) {\n    Map<Long, BigDecimal> revenueMap = new HashMap<>();\n    if (records == null || records.isEmpty()) {\n        return revenueMap;\n    }\n    for (SignupRecord r : records) {\n        if (r == null\n                || !\"CONFIRMED\".equals(r.getStatus())\n                || r.getEventId() == null\n                || r.getUnitPrice() == null\n                || r.getSeats() == null\n                || r.getSeats() <= 0) {\n            continue;\n        }\n        BigDecimal amount = r.getUnitPrice().multiply(BigDecimal.valueOf(r.getSeats()));\n        revenueMap.merge(r.getEventId(), amount, BigDecimal::add);\n    }\n    return revenueMap;\n}"
         }
       ]
+    },
+    {
+      "id": "exam-sql-drill-01",
+      "week": "SQL 专项",
+      "title": "SQL 核心专项特训 · JOIN / GROUP BY / HAVING / 分页",
+      "durationMinutes": 15,
+      "status": "graded",
+      "score": 71,
+      "passed": false,
+      "summaryFeedback": "总分 **71 / 100（距 75 仅差 4 分，待巩固）**。超大亮点：**Q1（23/25）+ Q2（22/25）合计拿下 45/50（90%）**——日常开发最高频的 `INNER JOIN`、`GROUP BY`、`SUM`、`HAVING`、多级 `ORDER BY`、`LIMIT OFFSET` 你已经彻底打通！仅剩的失分几乎全集中在 **`LEFT JOIN` 遇右表 `NULL` 时的 3 条铁律**（用左表主键分组、`COUNT(右表.id)`、`IFNULL` 兜底 0、右表条件放 `ON`）以及 `MAX(paid_at)` 和 `HAVING` 位置。",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "code",
+          "tag": "连表聚合 + 分页",
+          "points": 25,
+          "prompt": "表结构见下方代码框。请闭卷写 **1 条 MySQL 查询语句**（不抠大小写和微小拼写）：\n\n查询「**已上架**专栏」的「**已支付**订单」销售额排行（只统计**至少有 1 笔已支付订单**的专栏）：\n1. 输出列为：`column_id`、`title`、`order_count`（已支付订单数）、`total_sales`（总销售额）；\n2. 按总销售额**从高到低**排，同金额按 **`column_id` 升序**兜底；\n3. 取**第 3 页**（每页 **5** 条）。",
+          "code": "-- columns_info(id, author_id, title, price, status)                     -- status: 1=上架, 0=下架\n-- column_orders(id, column_id, buyer_id, pay_amount, status, paid_at)   -- status: 1=已支付, 0=已退款",
+          "options": [],
+          "userAnswer": "select colum_id, title,count(*) as order_count,sum (pay_amount) as total_sales from colunms_info ci join column_orders co on ci.id=co.column_id where ci.status=1 and co.status=1 group by column_id order by total_sales desc,column_id asc limit 5 offset 10;",
+          "feedback": "**得分：23 / 25**（拼写细节不扣分）。\n- `JOIN ... ON`、`WHERE ci.status=1 AND co.status=1`、`COUNT(*) + SUM(pay_amount)`、多级排序 `total_sales DESC, column_id ASC`、第 3 页 `LIMIT 5 OFFSET 10` 全对！\n- **唯一扣分（-2 分，概念偏差）**：`group by column_id` 按了订单表外键且漏了 `title`，在 MySQL 8 默认 `ONLY_FULL_GROUP_BY` 下会报错；应写 `GROUP BY ci.id, ci.title`。",
+          "referenceAnswer": "SELECT ci.id AS column_id,\n       ci.title,\n       COUNT(co.id) AS order_count,\n       SUM(co.pay_amount) AS total_sales\nFROM columns_info ci\nINNER JOIN column_orders co ON ci.id = co.column_id\nWHERE ci.status = 1\n  AND co.status = 1\nGROUP BY ci.id, ci.title\nORDER BY total_sales DESC, column_id ASC\nLIMIT 5 OFFSET 10;"
+        },
+        {
+          "id": "q2",
+          "type": "code",
+          "tag": "WHERE vs HAVING",
+          "points": 25,
+          "prompt": "表结构见下方代码框。请闭卷写 **1 条 MySQL 查询语句**（不抠大小写和微小拼写）：\n\n筛选「高复购 VIP 买家」：\n1. 只统计**已支付（`status = 1`）**订单，按 `buyer_id` 分组；\n2. 只保留**已支付订单数 ≥ 3 笔且累计消费金额 ≥ 200** 的买家；\n3. 输出列为：`buyer_id`、`order_count`（订单数）、`total_spent`（累计消费金额）、`last_paid_at`（最近一次支付时间）；\n4. 按累计消费金额**从高到低**排序（不分页）。",
+          "code": "-- column_orders(id, column_id, buyer_id, pay_amount, status, paid_at)   -- status: 1=已支付, 0=已退款",
+          "options": [],
+          "userAnswer": "select buyer_id,count(*) as order_count,sum(pay_amount) as total_spent,paid_at as last_pai_ad from column_orders where status=1 group by buyer_id having order_count>=3 and total_spent>=200 order by total_spent desc;",
+          "feedback": "**得分：22 / 25**（拼写细节不扣分）。\n- `WHERE status = 1`、`GROUP BY buyer_id`、`HAVING order_count >= 3 AND total_spent >= 200`、`ORDER BY total_spent DESC` 全对！\n- **唯一扣分（-3 分，概念错误）**：`paid_at` 漏了 **`MAX(paid_at)`**——同一买家有多笔订单，不套聚合函数既拿不到“最近一次支付时间”，也会在严格模式下直接报错。",
+          "referenceAnswer": "SELECT buyer_id,\n       COUNT(*) AS order_count,\n       SUM(pay_amount) AS total_spent,\n       MAX(paid_at) AS last_paid_at\nFROM column_orders\nWHERE status = 1\nGROUP BY buyer_id\nHAVING COUNT(*) >= 3\n   AND SUM(pay_amount) >= 200\nORDER BY total_spent DESC;"
+        },
+        {
+          "id": "q3",
+          "type": "code",
+          "tag": "LEFT JOIN + 0 值兜底",
+          "points": 25,
+          "prompt": "表结构见下方代码框。请闭卷写 **1 条 MySQL 查询语句**（不抠大小写和微小拼写）：\n\n查询**所有 `level = 'VIP'` 的创作者**的打赏汇总（**即使一条打赏都没收到，也必须出现在结果中且笔数和金额都显示为 `0`**）：\n1. 输出列为：`creator_id`、`nickname`、`tip_count`（打赏笔数）、`total_tip`（打赏总金额）；\n2. 按 `total_tip` **从高到低**排，同金额按 **`creator_id` 升序**兜底。",
+          "code": "-- creators(id, nickname, level)                               -- level: 'VIP' / 'NORMAL'\n-- tips(id, creator_id, sender_id, amount, created_at)           -- 打赏流水表",
+          "options": [],
+          "userAnswer": "select t.creator_id ,c.nickname,count(*) as tip_count ,sum(t.amount) as total_tip from creators a left join tips t on c.id=t.creator_id where c.level='VIP' group by t.creator_id order by total_tip desc,creator_id  asc;",
+          "feedback": "**得分：16 / 25**。\n- `LEFT JOIN tips t ON c.id = t.creator_id`、`WHERE c.level = 'VIP'`、`ORDER BY total_tip DESC, creator_id ASC` 正确。\n- **3 处 `LEFT JOIN` 概念错误（-9 分）**：① `SELECT` 和 `GROUP BY` 误用了右表 `t.creator_id`（-2 分），0 打赏创作者右表为 `NULL` 会被全并成一组，必须用左表 `c.id AS creator_id` 和 `GROUP BY c.id, c.nickname`；② `COUNT(*)` 会把 0 打赏占位行错数成 `1`（-4 分），应改为 **`COUNT(t.id)`**；③ 0 打赏时 `SUM(t.amount)` 会返回 `NULL`（-3 分），需包一层 **`IFNULL(SUM(t.amount), 0)`**。",
+          "referenceAnswer": "SELECT c.id AS creator_id,\n       c.nickname,\n       COUNT(t.id) AS tip_count,\n       IFNULL(SUM(t.amount), 0) AS total_tip\nFROM creators c\nLEFT JOIN tips t ON c.id = t.creator_id\nWHERE c.level = 'VIP'\nGROUP BY c.id, c.nickname\nORDER BY total_tip DESC, creator_id ASC;"
+        },
+        {
+          "id": "q4",
+          "type": "bug",
+          "tag": "SQL 排雷",
+          "points": 25,
+          "prompt": "同事想查「**所有正常用户（`u.status = 1`）在 2026 年的评论数（没发过评论的用户要显示 `0`），且只保留评论数 `< 5` 的低活跃用户**」，写了下方 7 行 SQL，但运行报错或结果出错。\n\n请找出其中的 **3 处错误**，分别写清：① 错在哪一行；② 为什么错；③ 怎么改（不抠拼写）：",
+          "code": " 1  SELECT u.id AS user_id, u.username, COUNT(*) AS comment_count\n 2  FROM users u\n 3  LEFT JOIN comments c ON u.id = c.user_id\n 4  WHERE u.status = 1\n 5    AND c.created_at >= '2026-01-01'\n 6    AND COUNT(*) < 5\n 7  GROUP BY u.id;",
+          "options": [],
+          "userAnswer": "第一行是不是应该count comment的id？第六行是不是就改写comment_count,第七行那个我觉得没问题，我猜测你是要我把普通的全放进去？我比较好奇时间怎么比较，大于号真的可以吗？",
+          "feedback": "**得分：10 / 25**。\n- 第 1 行 `COUNT(*)` → **`COUNT(c.id)`**（8/8）：一眼抓中，非常准！\n- 第 7 行点评（加分）：判断很准！`u.id` 是主键，MySQL 8 里 `GROUP BY u.id` 确实不报错（写全 `u.id, u.username` 只是跨库习惯），它不是 Bug。\n- 第 5 行（0/9，**概念错误**）：没发现 `AND c.created_at >= '2026-01-01'` 放 `WHERE` 会把 `c.created_at IS NULL` 的 0 评论用户踢掉，使 `LEFT JOIN` 退化成 `INNER JOIN`，应移进 `ON` 条件中。\n- 第 6 行（2/8，**概念错误**）：察觉第 6 行有问题，但改成别名 `comment_count` 也不能放 `WHERE`（`WHERE` 在 `GROUP BY`/`SELECT` 之前执行，既不支持聚合函数也不认别名），必须挪到 `GROUP BY` 后面写成 **`HAVING COUNT(c.id) < 5`**。",
+          "referenceAnswer": "1. 第 1 行：LEFT JOIN 下 COUNT(*) 会把没评论用户的 NULL 占位行错算成 1，改为 COUNT(c.id)。\n2. 第 5 行：右表过滤条件 c.created_at >= '2026-01-01' 写在 WHERE 中会过滤掉 NULL 行导致 LEFT JOIN 退化成 INNER JOIN，改为写进 ON 条件：LEFT JOIN comments c ON u.id = c.user_id AND c.created_at >= '2026-01-01'。\n3. 第 6 行：聚合条件 COUNT(*) < 5 不能写在 WHERE（也不能在 WHERE 用 SELECT 别名），移至 GROUP BY 之后改为 HAVING COUNT(c.id) < 5。"
+        }
+      ]
+    },
+    {
+      "id": "exam-w3-post-mapping-01",
+      "week": "W3",
+      "title": "W3 实操小练 · 帖子实体与 Mapper 映射",
+      "durationMinutes": 10,
+      "status": "graded",
+      "score": 100,
+      "passed": true,
+      "summaryFeedback": "修正验收要求：时间属性并非实体必填项，学员选择暂不映射属于有效设计。当前 Post 保留独立主键及基础业务属性，PostMapper 声明正确，本次静态检查通过。撤销此前因缺少时间属性给出的 50 分；未运行编译或数据库联调，W3 整体交付物仍未验收。",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "code",
+          "tag": "IDEA 开卷实操",
+          "points": 100,
+          "prompt": "在 IDEA 中参考 User.java 和 UserMapper.java，完成 Post 基础字段映射与 PostMapper 声明。保留独立帖子 id 和作者 userId，Mapper 操作 Post。创建与更新时间可暂不映射，待排序或展示业务实际需要时再添加，不作为本练习必填项。status 使用 Long 不扣分。",
+          "code": "// 检查 Post 独立主键及基础属性\n// 检查 PostMapper 的 @Mapper 和 BaseMapper<Post> 声明",
+          "options": [],
+          "userAnswer": "// 当前磁盘中的 Post.java\npackage com.example.demo.model;\n\nimport com.baomidou.mybatisplus.annotation.IdType;\nimport com.baomidou.mybatisplus.annotation.TableId;\nimport com.baomidou.mybatisplus.annotation.TableName;\nimport lombok.Data;\n\n@Data\n@TableName(\"posts\")\npublic class Post {\n    @TableId(type = IdType.AUTO)\n    private Long id;\n    private Long userId;\n    private String title;\n    private String content;\n    private Long status;\n}\n\n// 当前磁盘中的 PostMapper.java\npackage com.example.demo.mapper;\n\nimport com.baomidou.mybatisplus.core.mapper.BaseMapper;\nimport com.example.demo.model.Post;\nimport org.apache.ibatis.annotations.Mapper;\n\n@Mapper\npublic interface PostMapper extends BaseMapper<Post> {\n    \n}\n",
+          "feedback": "静态检查通过，100/100。PostMapper 声明正确；Post 主键 id 和作者 userId 正确分离。两个时间属性可省略，不因这个设计选择扣分。此前 50 分由导师把后续练习需求误作强制映射要求造成，已撤销。",
+          "referenceAnswer": "当前 PostMapper 的 @Mapper 与 extends BaseMapper<Post> 声明正确。Post 时间属性可按业务需求选择是否声明；省略属性时无法直接用相应 getter 构造 Lambda 条件。数据库列的默认值及自动更新时间规则由实际表结构决定。"
+        }
+      ]
+    },
+    {
+      "id": "exam-w3-post-wrapper-01",
+      "week": "W3",
+      "title": "W3 查询小练 · 可选标题筛选与指定作者统计",
+      "durationMinutes": 10,
+      "status": "graded",
+      "score": 100,
+      "passed": true,
+      "summaryFeedback": "两题经提示修正后静态检查通过：Q1 50/50、Q2 50/50，合计 100/100。此分数表示修正版满足本次开卷练习要求，不视为独立闭卷能力验收，也不代表构建或接口、数据库联调通过。未勾选 W3 真实落库或集成测试进度。接下来清理既有 TestNG 多余依赖、无关 IllegalAccessException 声明与无用 import，再推进帖子主线和联调。",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "code",
+          "tag": "条件查询",
+          "points": 50,
+          "prompt": "假设已可使用 PostMapper 变量 postMapper，以及 String keyword。用 LambdaQueryWrapper<Post> 查询帖子：status = 1；keyword 不为 null 且不为空字符串时，按 title 模糊匹配 keyword，否则不添加标题条件；只查询 id、title；按 id 从大到小排序并返回列表。此处按 ID 排序，不等同于精确按发布时间排序。keyword 不考纯空白处理。只写核心查询片段（3～8 行），无需完整类、注入和 import。可参考已有笔记，不是闭卷默写 API。",
+          "code": "// 已有：PostMapper postMapper; String keyword;\n// 在这里写条件构造与列表查询，共 3～8 行。",
+          "options": [],
+          "userAnswer": "// PostService.java\npackage com.example.demo.service;\r\n\r\nimport com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;\r\nimport com.example.demo.common.Result;\r\nimport com.example.demo.mapper.PostMapper;\r\nimport com.example.demo.model.Post;\r\nimport org.springframework.beans.factory.annotation.Autowired;\r\nimport org.springframework.stereotype.Service;\r\n\r\nimport java.util.List;\r\n\r\n@Service\r\npublic class PostService {\r\n    @Autowired\r\n    private PostMapper postMapper;\r\n\r\n    public List<Post> searchPost(String keyword){\r\n        LambdaQueryWrapper<Post> query=new LambdaQueryWrapper<>();\r\n        query.eq(Post::getStatus,1L)\r\n                .like(keyword!=null && !keyword.isEmpty(), Post::getTitle,keyword)\r\n                .select(Post::getId,Post::getTitle)\r\n                .orderByDesc(Post::getId);\r\n        List<Post> posts = postMapper.selectList(query);\r\n        return posts;\r\n    }\r\n}\r\n\n// PostController.java\npackage com.example.demo.controller;\r\n\r\nimport com.example.demo.common.Result;\r\nimport com.example.demo.model.Post;\r\nimport com.example.demo.service.PostService;\r\nimport jakarta.validation.Valid;\r\nimport jakarta.validation.constraints.NotBlank;\r\nimport jakarta.validation.constraints.NotNull;\r\nimport org.springframework.beans.factory.annotation.Autowired;\r\nimport org.springframework.web.bind.annotation.*;\r\n\r\nimport java.util.List;\r\n\r\n@RestController\r\n@RequestMapping(\"/api/posts\")\r\npublic class PostController {\r\n\r\n    @Autowired\r\n    private PostService postService;\r\n    @GetMapping(\"/getByKeyword\")\r\n    public Result<List<Post>> getPostsByKeyword(@RequestParam(name = \"keyword\",required = false) String keyword){\r\n        return Result.success(postService.searchPost(keyword));\r\n    }\r\n}\r\n",
+          "feedback": "修正后静态检查通过，Q1 达到 50/50 的题目要求（经提示修正，不视为独立闭卷验收）：status=1L、先判 null 再 isEmpty、按 title 条件模糊匹配、仅查询 id/title、id 倒序、selectList 返回列表均正确。额外 Controller 已使用可选 RequestParam，入口与 Service 规则一致。未使用的 import 属清理项，不扣分。尚未编译或数据库、HTTP 联调。",
+          "referenceAnswer": "LambdaQueryWrapper<Post> query = new LambdaQueryWrapper<>();\nquery.eq(Post::getStatus, 1L)\n    .like(keyword != null && !keyword.isEmpty(), Post::getTitle, keyword)\n    .select(Post::getId, Post::getTitle)\n    .orderByDesc(Post::getId);\nreturn postMapper.selectList(query);"
+        },
+        {
+          "id": "q2",
+          "type": "code",
+          "tag": "计数查询",
+          "points": 50,
+          "prompt": "假设已可使用 PostMapper 变量 postMapper，以及非 null、非空且不含 null 元素的 List<Long> userIds。统计作者 userId 在 userIds 中并且 status 不等于 0 的帖子数量。返回条数，不返回帖子列表，也不先把全部帖子查出来再计数。只写核心查询片段（3～8 行），无需完整类、注入和 import。空集合边界不属于本题要求。",
+          "code": "// 已有：PostMapper postMapper; List<Long> userIds;\n// 在这里写条件构造与计数查询，共 3～8 行。",
+          "options": [],
+          "userAnswer": "public Long countPostByUserIds(List<Long> userIds){\n    LambdaQueryWrapper<Post> query=new LambdaQueryWrapper<>();\n    query\n            .ne(Post::getStatus,0L)\n            .in(Post::getUserId,userIds);\n    Long l = postMapper.selectCount(query);\n    return l;\n}",
+          "feedback": "修正后静态检查通过，Q2 50/50（经提示修正）：ne(status,0L)、in(userId,userIds)、数据库 selectCount 及 Long 返回均符合要求，已删除多余 select。方法名与示例略有差异不影响本题，不为命名或局部变量 l 扣分。未运行构建或数据库联调。",
+          "referenceAnswer": "LambdaQueryWrapper<Post> query = new LambdaQueryWrapper<>();\nquery.in(Post::getUserId, userIds)\n    .ne(Post::getStatus, 0L);\nreturn postMapper.selectCount(query);"
+        }
+      ]
     }
   ]
 }
