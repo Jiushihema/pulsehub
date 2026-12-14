@@ -1,8 +1,10 @@
 package com.example.demo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.demo.common.Result;
 import com.example.demo.dto.CreatePostRequest;
+import com.example.demo.dto.UpdatePostRequest;
 import com.example.demo.mapper.PostMapper;
 import com.example.demo.model.Post;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,5 +46,50 @@ public class PostService {
         post.setStatus(1L);
         int i = postMapper.insert(post);
         return post;
+    }
+
+    public Post getPostById(Long id){
+
+        Post post = postMapper.selectById(id);
+        if(post==null){
+            throw new IllegalArgumentException("帖子不存在");
+        }
+        return post;
+
+    }
+
+
+    public Post updateByid(UpdatePostRequest updatePostRequest,Long id){
+        Post post1 = postMapper.selectById(id);
+        if(post1==null){
+            throw new IllegalArgumentException("更新的帖子不存在");
+        }
+        post1.setTitle(updatePostRequest.getTitle());
+        post1.setContent(updatePostRequest.getContent());
+        postMapper.updateById(post1);
+        return post1;
+    }
+
+    public Void deleteByid(Long id) {
+        int rows = postMapper.deleteById(id);
+        if(rows==0){
+            throw new IllegalArgumentException("不存在该帖子");
+        }
+        return null;
+    }
+
+    public Page<Post> getPagePost(Long current, Long size, String keyword) {
+
+        if(current<1 || size<1 || size>50){
+            throw  new IllegalArgumentException("参数不合法");
+        }
+        LambdaQueryWrapper<Post> query=new LambdaQueryWrapper<>();
+
+        Page<Post> page = new Page<>(current, size);
+        query.eq(Post::getStatus,1L).like(keyword != null && !keyword.isBlank(),Post::getTitle,keyword)
+                .select(Post::getId,Post::getUserId,Post::getTitle,Post::getStatus)
+                .orderByDesc(Post::getId);
+        return postMapper.selectPage(page, query);
+
     }
 }

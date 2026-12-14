@@ -1,7 +1,9 @@
 package com.example.demo.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.demo.common.Result;
 import com.example.demo.dto.CreatePostRequest;
+import com.example.demo.dto.UpdatePostRequest;
 import com.example.demo.model.Post;
 import com.example.demo.service.PostService;
 import jakarta.validation.Valid;
@@ -27,5 +29,26 @@ public class PostController {
     public Result<Post> createPost(@RequestBody @Valid CreatePostRequest createPostRequest){
         Post post = postService.createPost(createPostRequest);
         return Result.success(post);
+    }
+
+    @PutMapping("/{id}")
+    public Result<Post> updatePostByid(@Valid @RequestBody UpdatePostRequest updatePostRequest,@PathVariable Long id){
+        return Result.success(postService.updateByid(updatePostRequest,id));
+    }
+
+    @GetMapping("/{id}")
+    public Result<Post> getPostByid(@PathVariable Long id){
+        return Result.success(postService.getPostById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public Result<Void> deleteByid(@PathVariable Long id){
+        postService.deleteByid(id);
+        return Result.success(null);
+    }
+
+    @GetMapping
+    public Result<Page<Post>> getPagePost(@RequestParam(defaultValue = "1") Long current,@RequestParam(defaultValue = "10") Long size,@RequestParam(required = false) String keyword){
+        return Result.success(postService.getPagePost(current,size,keyword));
     }
 }
