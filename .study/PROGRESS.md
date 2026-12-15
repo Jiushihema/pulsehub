@@ -26,13 +26,13 @@
 - [x] 按 Review 修正 SQL(status/VARCHAR 等)
 - [x] Lombok(@Data/@Slf4j)
 - [x] 接入 MyBatis-Plus,接口真实落库
-- [ ] 发帖/编辑/删帖/分页/评论全链路
-- [ ] Mapper 集成测试
+- [x] 发帖/编辑/删帖/分页/评论全链路
+- [x] Mapper 集成测试
 - [x] 验收:手写多条件+排序+分页 SQL
-- [ ] 周测:闭卷写 3 条 SQL
+- [x] 周测:闭卷写 3 条 SQL
 
 ## W4 JWT + Spring Security + 事务 + 首月复盘
-- [ ] JWT 登录 + 拦截器 + 仅作者可删帖
+- [x] JWT 登录 + 拦截器 + 仅作者可删帖
 - [ ] 密码加盐哈希 + Spring Security 基础
 - [ ] 安全基础:SQL 注入/XSS 防护
 - [ ] 钱包转账 @Transactional + 异常回滚测试
