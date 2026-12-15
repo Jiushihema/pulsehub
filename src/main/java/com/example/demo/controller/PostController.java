@@ -51,4 +51,5 @@ public class PostController {
     public Result<Page<Post>> getPagePost(@RequestParam(defaultValue = "1") Long current,@RequestParam(defaultValue = "10") Long size,@RequestParam(required = false) String keyword){
         return Result.success(postService.getPagePost(current,size,keyword));
     }
+
 }

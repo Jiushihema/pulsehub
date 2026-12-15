@@ -6,8 +6,6 @@ import lombok.Data;
 
 @Data
 public class CreatePostRequest {
-    @NotNull
-    private Long userId;
     @NotBlank
     private String title;
     @NotBlank

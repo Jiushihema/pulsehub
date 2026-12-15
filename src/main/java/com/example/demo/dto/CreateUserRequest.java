@@ -10,5 +10,7 @@ public class CreateUserRequest {
     private String username;
     @Email(message = "邮箱格式不正确")
     private String email;
+    @NotBlank
+    private String password;
 
 }

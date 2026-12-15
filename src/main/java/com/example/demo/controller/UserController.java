@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.example.demo.common.Result;
 import com.example.demo.dto.CreateUserRequest;
+import com.example.demo.dto.LoginRequest;
 import com.example.demo.model.User;
 import com.example.demo.service.UserService;
 import jakarta.validation.Valid;
@@ -30,6 +31,11 @@ public class UserController {
     @GetMapping("/{id}")
     public Result<User> getUser(@PathVariable long id) throws IllegalAccessException {
         return Result.success(userService.getUserByid(id));
+    }
+
+    @PostMapping("/login")
+    public Result<String> login(@Valid @RequestBody LoginRequest loginRequest){
+        return Result.success(userService.login(loginRequest));
     }
 
 }

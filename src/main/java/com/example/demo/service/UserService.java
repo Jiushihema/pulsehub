@@ -1,10 +1,13 @@
 package com.example.demo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.demo.common.JwtUtil;
 import com.example.demo.common.Result;
 import com.example.demo.dto.CreateUserRequest;
+import com.example.demo.dto.LoginRequest;
 import com.example.demo.mapper.UserMapper;
 import com.example.demo.model.User;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -18,7 +21,7 @@ public  class UserService {
 
 
     private final UserMapper userMapper;
-
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     public UserService(UserMapper userMapper) {
         this.userMapper = userMapper;
     }
@@ -34,6 +37,9 @@ public  class UserService {
         User newUser = new User();
         newUser.setEmail(createUserRequest.getEmail());
         newUser.setUsername(createUserRequest.getUsername());
+        BCryptPasswordEncoder bCryptPasswordEncoder = new BCryptPasswordEncoder();
+        String encode = bCryptPasswordEncoder.encode(createUserRequest.getPassword());
+        newUser.setPasswordHash(encode);
         userMapper.insert(newUser);
         return newUser;
     }
@@ -43,6 +49,22 @@ public  class UserService {
             throw new IllegalArgumentException("用户不存在");
         }
         return user;
+    }
+
+    public String login(LoginRequest loginRequest){
+        LambdaQueryWrapper<User> query=new LambdaQueryWrapper<>();
+        query.eq(User::getUsername,loginRequest.getUsername());
+        User user = userMapper.selectOne(query);
+        if(user==null){
+            throw new IllegalArgumentException("密码不正确");
+        }
+        String passwordHash = userMapper.selectById(user.getId()).getPasswordHash();
+        if (!passwordEncoder.matches(loginRequest.getPassword(),passwordHash)) {
+            throw new IllegalArgumentException("密码不正确");
+        }
+        String s = JwtUtil.generateToken(user.getId());
+        return s;
+
     }
 
 

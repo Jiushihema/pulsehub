@@ -3,12 +3,16 @@ package com.example.demo.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.demo.common.Result;
+import com.example.demo.common.UserContext;
 import com.example.demo.dto.CreatePostRequest;
 import com.example.demo.dto.UpdatePostRequest;
+import com.example.demo.mapper.CommentMapper;
 import com.example.demo.mapper.PostMapper;
+import com.example.demo.model.Comment;
 import com.example.demo.model.Post;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -16,7 +20,8 @@ import java.util.List;
 public class PostService {
     @Autowired
     private PostMapper postMapper;
-
+    @Autowired
+    private CommentMapper commentMapper;
 
 
     public List<Post> searchPost(String keyword){
@@ -41,7 +46,7 @@ public class PostService {
         Post post = new Post();
         post.setContent(createPostRequest.getContent());
         post.setTitle(createPostRequest.getTitle());
-        post.setUserId(createPostRequest.getUserId());
+        post.setUserId(UserContext.getCurrentUser());
 
         post.setStatus(1L);
         int i = postMapper.insert(post);
@@ -66,11 +71,26 @@ public class PostService {
         }
         post1.setTitle(updatePostRequest.getTitle());
         post1.setContent(updatePostRequest.getContent());
+
+        if (!post1.getUserId().equals(UserContext.getCurrentUser())) {
+            throw new IllegalArgumentException("用户不一致");
+        }
         postMapper.updateById(post1);
         return post1;
     }
-
+    @Transactional
     public Void deleteByid(Long id) {
+        LambdaQueryWrapper<Comment> query=new LambdaQueryWrapper<>();
+        query.eq(Comment::getPostId,id);
+        Post post = postMapper.selectOne(new LambdaQueryWrapper<Post>().eq(Post::getId, id));
+        if(post==null){
+            throw new IllegalArgumentException("帖子不存在");
+        }
+        if(!(post.getUserId().equals(UserContext.getCurrentUser()))){
+            throw new IllegalArgumentException("权限不足");
+        }
+
+        commentMapper.delete(query);
         int rows = postMapper.deleteById(id);
         if(rows==0){
             throw new IllegalArgumentException("不存在该帖子");
@@ -92,4 +112,6 @@ public class PostService {
         return postMapper.selectPage(page, query);
 
     }
+
+
 }
