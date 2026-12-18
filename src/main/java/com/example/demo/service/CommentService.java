@@ -1,6 +1,8 @@
 package com.example.demo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.demo.common.BizException;
+import com.example.demo.common.ErrorCode;
 import com.example.demo.common.UserContext;
 import com.example.demo.dto.CreateCommentRequest;
 import com.example.demo.dto.CreatePostRequest;
@@ -10,6 +12,7 @@ import com.example.demo.model.Comment;
 import com.example.demo.model.Post;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
 
@@ -24,12 +27,12 @@ public class CommentService {
     public Comment makeComment(CreateCommentRequest createCommentRequest){
         Post post = postMapper.selectById(createCommentRequest.getPostId());
         if(post==null){
-            throw new IllegalArgumentException("帖子不存在");
+            throw new BizException(ErrorCode.NOT_FOUND,"不存在该帖子");
         }
         Comment comment1 = new Comment();
         comment1.setPostId(post.getId());
         comment1.setUserId(UserContext.getCurrentUser());
-        comment1.setContent(createCommentRequest.getComment());
+        comment1.setContent(HtmlUtils.htmlEscape(createCommentRequest.getComment()));
         commentMapper.insert(comment1);
         return comment1;
     }
@@ -38,7 +41,7 @@ public class CommentService {
 
         Post post = postMapper.selectById(postId);
         if(post==null){
-            throw new IllegalArgumentException("帖子不存在");
+            throw new BizException(ErrorCode.NOT_FOUND,"不存在该帖子");
         }
 
         LambdaQueryWrapper<Comment> query=new LambdaQueryWrapper<>();

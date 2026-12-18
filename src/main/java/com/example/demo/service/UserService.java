@@ -1,6 +1,8 @@
 package com.example.demo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.demo.common.BizException;
+import com.example.demo.common.ErrorCode;
 import com.example.demo.common.JwtUtil;
 import com.example.demo.common.Result;
 import com.example.demo.dto.CreateUserRequest;
@@ -46,7 +48,7 @@ public  class UserService {
     public User getUserByid(Long userId) throws IllegalAccessException {
         User user = userMapper.selectById(userId);
         if(user==null){
-            throw new IllegalArgumentException("用户不存在");
+            throw new BizException(ErrorCode.BAD_REQUEST,"用户不存在，参数不合法");
         }
         return user;
     }
@@ -56,11 +58,11 @@ public  class UserService {
         query.eq(User::getUsername,loginRequest.getUsername());
         User user = userMapper.selectOne(query);
         if(user==null){
-            throw new IllegalArgumentException("密码不正确");
+            throw new BizException(ErrorCode.NOT_FOUND,"用户不存在");
         }
         String passwordHash = userMapper.selectById(user.getId()).getPasswordHash();
         if (!passwordEncoder.matches(loginRequest.getPassword(),passwordHash)) {
-            throw new IllegalArgumentException("密码不正确");
+            throw new BizException(ErrorCode.BAD_REQUEST,"密码错误");
         }
         String s = JwtUtil.generateToken(user.getId());
         return s;

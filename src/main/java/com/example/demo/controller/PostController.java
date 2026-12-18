@@ -52,4 +52,9 @@ public class PostController {
         return Result.success(postService.getPagePost(current,size,keyword));
     }
 
+    @GetMapping("/cursor")
+    public Result<List<Post>> cursorPage(@RequestParam(required = false) Long lastId,@RequestParam(defaultValue = "10") Long size){
+        return Result.success(postService.cursorPage(lastId,size)) ;
+    }
+
 }

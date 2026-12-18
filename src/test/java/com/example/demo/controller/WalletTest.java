@@ -7,10 +7,12 @@ import com.example.demo.mapper.WalletMapper;
 import com.example.demo.model.Wallet;
 import com.example.demo.service.WalletService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.testng.asserts.Assertion;
 
 import java.math.BigDecimal;
 
@@ -26,8 +28,8 @@ public class WalletTest {
     private WalletMapper walletMapper;
     @AfterEach
     public void clear(){
-        walletMapper.delete(new LambdaQueryWrapper<Wallet>().eq(Wallet::getId,1L));
-        walletMapper.delete(new LambdaQueryWrapper<Wallet>().eq(Wallet::getId,1L));
+        walletMapper.delete(new LambdaQueryWrapper<Wallet>().eq(Wallet::getUserId,1L));
+        walletMapper.delete(new LambdaQueryWrapper<Wallet>().eq(Wallet::getUserId,2L));
     }
     @BeforeEach
     public void add(){
@@ -48,7 +50,21 @@ public class WalletTest {
     public void transAction(){
 
         walletService.transfer(1L,2L,BigDecimal.valueOf(50),false);
+        Assertions.assertEquals(0,new BigDecimal("50").compareTo(walletMapper.selectOne(
+                new LambdaQueryWrapper<Wallet>().eq(Wallet::getUserId,1L)).getBalance()
+        ));
+    }
 
+    @Test
+    public void transferFail(){
+
+        try {
+            walletService.transfer(1L,2L,BigDecimal.valueOf(50),true);
+        } catch (RuntimeException e) {
+            Assertions.assertEquals(new BigDecimal("100.00"),walletMapper.selectOne(
+                    new LambdaQueryWrapper<Wallet>().eq(Wallet::getUserId,1L)
+            ).getBalance());
+        }
 
 
     }

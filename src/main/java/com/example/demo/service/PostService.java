@@ -2,7 +2,8 @@ package com.example.demo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.example.demo.common.Result;
+import com.example.demo.common.BizException;
+import com.example.demo.common.ErrorCode;
 import com.example.demo.common.UserContext;
 import com.example.demo.dto.CreatePostRequest;
 import com.example.demo.dto.UpdatePostRequest;
@@ -13,6 +14,7 @@ import com.example.demo.model.Post;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
 
@@ -44,8 +46,8 @@ public class PostService {
     }
     public Post createPost(CreatePostRequest createPostRequest){
         Post post = new Post();
-        post.setContent(createPostRequest.getContent());
-        post.setTitle(createPostRequest.getTitle());
+        post.setContent(HtmlUtils.htmlEscape(createPostRequest.getContent()));
+        post.setTitle(HtmlUtils.htmlEscape(createPostRequest.getTitle()));
         post.setUserId(UserContext.getCurrentUser());
 
         post.setStatus(1L);
@@ -57,7 +59,7 @@ public class PostService {
 
         Post post = postMapper.selectById(id);
         if(post==null){
-            throw new IllegalArgumentException("帖子不存在");
+            throw new BizException(ErrorCode.NOT_FOUND,"帖子不存在");
         }
         return post;
 
@@ -67,13 +69,13 @@ public class PostService {
     public Post updateByid(UpdatePostRequest updatePostRequest,Long id){
         Post post1 = postMapper.selectById(id);
         if(post1==null){
-            throw new IllegalArgumentException("更新的帖子不存在");
+            throw new BizException(ErrorCode.NOT_FOUND,"帖子不存在");
         }
-        post1.setTitle(updatePostRequest.getTitle());
-        post1.setContent(updatePostRequest.getContent());
+        post1.setTitle(HtmlUtils.htmlEscape(updatePostRequest.getTitle()));
+        post1.setContent(HtmlUtils.htmlEscape(updatePostRequest.getContent()));
 
         if (!post1.getUserId().equals(UserContext.getCurrentUser())) {
-            throw new IllegalArgumentException("用户不一致");
+            throw new BizException(ErrorCode.FORBIDDEN,"权限不足");
         }
         postMapper.updateById(post1);
         return post1;
@@ -84,16 +86,16 @@ public class PostService {
         query.eq(Comment::getPostId,id);
         Post post = postMapper.selectOne(new LambdaQueryWrapper<Post>().eq(Post::getId, id));
         if(post==null){
-            throw new IllegalArgumentException("帖子不存在");
+            throw new BizException(ErrorCode.NOT_FOUND,"不存在该帖子");
         }
         if(!(post.getUserId().equals(UserContext.getCurrentUser()))){
-            throw new IllegalArgumentException("权限不足");
+            throw new BizException(ErrorCode.FORBIDDEN,"权限不足");
         }
 
         commentMapper.delete(query);
         int rows = postMapper.deleteById(id);
         if(rows==0){
-            throw new IllegalArgumentException("不存在该帖子");
+            throw new BizException(ErrorCode.NOT_FOUND,"不存在该帖子");
         }
         return null;
     }
@@ -101,7 +103,7 @@ public class PostService {
     public Page<Post> getPagePost(Long current, Long size, String keyword) {
 
         if(current<1 || size<1 || size>50){
-            throw  new IllegalArgumentException("参数不合法");
+            throw  new BizException(ErrorCode.BAD_REQUEST,"参数不合法");
         }
         LambdaQueryWrapper<Post> query=new LambdaQueryWrapper<>();
 
@@ -114,4 +116,18 @@ public class PostService {
     }
 
 
+    public List<Post> cursorPage(Long lastId, Long size) {
+        if(size<1 || size>50){
+            throw new BizException(ErrorCode.BAD_REQUEST,"参数不合法");
+        }
+        Page<Post> page = new Page<>(1, size, false);
+        LambdaQueryWrapper<Post> objectLambdaQueryWrapper = new LambdaQueryWrapper<>();
+
+        objectLambdaQueryWrapper.lt(lastId!=null,Post::getId,lastId)
+                .select(Post::getId,Post::getUserId,Post::getTitle,Post::getStatus)
+                .orderByDesc(Post::getId);
+        Page<Post> postPage = postMapper.selectPage(page, objectLambdaQueryWrapper);
+
+        return postPage.getRecords();
+    }
 }

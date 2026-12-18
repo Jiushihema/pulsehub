@@ -33,22 +33,22 @@
 
 ## W4 JWT + Spring Security + 事务 + 首月复盘
 - [x] JWT 登录 + 拦截器 + 仅作者可删帖
-- [ ] 密码加盐哈希 + Spring Security 基础
-- [ ] 安全基础:SQL 注入/XSS 防护
-- [ ] 钱包转账 @Transactional + 异常回滚测试
-- [ ] Mockito 测试 Service
-- [ ] Apifox 后置脚本自动带 Token
+- [x] 密码加盐哈希 + Spring Security 基础
+- [x] 安全基础:SQL 注入/XSS 防护
+- [x] 钱包转账 @Transactional + 异常回滚测试
+- [x] Mockito 测试 Service
+- [x] Apifox 后置脚本自动带 Token
 - [x] SLF4J/Logback 规范日志
-- [ ] 统一错误码 + 参数校验 + OpenAPI 文档
-- [ ] 验收:无 Token 拒绝访问;异常 100% 回滚
-- [ ] 月度复盘 + 周测
+- [x] 统一错误码 + 参数校验 + OpenAPI 文档
+- [x] 验收:无 Token 拒绝访问;异常 100% 回滚
+- [x] 月度复盘 + 周测
 
 ## W5 索引底层 + 百万级慢查询调优
-- [ ] 灌入 100 万条数据
-- [ ] EXPLAIN + 慢查询日志复现慢 SQL
-- [ ] 联合索引 + 深分页优化到 50ms
-- [ ] 调优实验报告
-- [ ] 周测:看 EXPLAIN 判断是否走索引
+- [x] 灌入 100 万条数据
+- [x] EXPLAIN + 慢查询日志复现慢 SQL
+- [x] 联合索引 + 深分页优化到 50ms
+- [x] 调优实验报告
+- [x] 周测:看 EXPLAIN 判断是否走索引
 
 ## W6 并发基础 + 锁防超卖
 - [ ] 抢购模块 + 200 并发复现超卖(JMeter/Apifox)

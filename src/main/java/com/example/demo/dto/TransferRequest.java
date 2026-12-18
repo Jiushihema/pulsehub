@@ -12,7 +12,6 @@ public class TransferRequest {
     @NotNull
     private Long userId;
     @NotNull
-    @NotBlank
     @DecimalMin("0.01")
     private BigDecimal balance;
 
