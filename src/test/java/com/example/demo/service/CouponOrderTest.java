@@ -1,8 +1,10 @@
 package com.example.demo.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.demo.mapper.CouponMapper;
 import com.example.demo.mapper.CouponOrderMapper;
 import com.example.demo.model.Coupon;
+import com.example.demo.model.CouponOrder;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -54,8 +56,10 @@ public class CouponOrderTest {
         }
         start.countDown();
         end.await();
+        LambdaQueryWrapper<CouponOrder> objectLambdaQueryWrapper = new LambdaQueryWrapper<>();
+        objectLambdaQueryWrapper.eq(CouponOrder::getCoupon_id,coupon.getId());
+        System.out.println(couponOrderMapper.selectCount(objectLambdaQueryWrapper));
 
         pool.shutdown();
-
     }
 }
