@@ -11,12 +11,16 @@ import com.example.demo.mapper.CommentMapper;
 import com.example.demo.mapper.PostMapper;
 import com.example.demo.model.Comment;
 import com.example.demo.model.Post;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
 
-import java.util.List;
+import java.time.Duration;
+import java.util.*;
 
 @Service
 public class PostService {
@@ -25,6 +29,9 @@ public class PostService {
     @Autowired
     private CommentMapper commentMapper;
 
+
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
 
     public List<Post> searchPost(String keyword){
         LambdaQueryWrapper<Post> query=new LambdaQueryWrapper<>();
@@ -129,5 +136,44 @@ public class PostService {
         Page<Post> postPage = postMapper.selectPage(page, objectLambdaQueryWrapper);
 
         return postPage.getRecords();
+    }
+
+
+
+    public Long toggleLike(Long postId,Long userId){
+        Post post = postMapper.selectById(postId);
+        if(post==null){
+            throw new BizException(ErrorCode.BAD_REQUEST,"帖子不存在");
+        }
+        String key="pulsehub:post:like"+postId;
+        String member=String.valueOf(userId);
+        String zkey="pulsehub:post:hot";
+
+        Boolean member1 = stringRedisTemplate.opsForSet().isMember(key, member);
+        if(Boolean.TRUE.equals(member1)){
+            stringRedisTemplate.opsForSet().remove(key,member);
+            stringRedisTemplate.opsForZSet().incrementScore(zkey,String.valueOf(postId),-1.0);
+        }else{
+            stringRedisTemplate.opsForSet().add(key,member);
+            stringRedisTemplate.opsForZSet().incrementScore(zkey,String.valueOf(postId),1.0);
+        }
+        stringRedisTemplate.expire(zkey, Duration.ofHours(24));
+        return stringRedisTemplate.opsForSet().size(key);
+    }
+
+
+    public List<Map<String,Object>> getHot(int top){
+        if (top < 1 || top > 50) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "参数不合法");
+        }
+        Set<ZSetOperations.@NonNull TypedTuple<String>> typedTuples = stringRedisTemplate.opsForZSet().reverseRangeWithScores("pulsehub:post:hot", 0, top - 1);
+        List<Map<String,Object>> ans = new ArrayList<>();
+        for (ZSetOperations.TypedTuple<String> typedTuple : typedTuples) {
+            HashMap<String,Object> objectObjectHashMap = new HashMap<>();
+            objectObjectHashMap.put("postId",Long.valueOf(typedTuple.getValue()));
+            objectObjectHashMap.put("score",typedTuple.getScore());
+            ans.add(objectObjectHashMap);
+        }
+        return ans;
     }
 }

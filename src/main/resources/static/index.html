@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseHub · 内容社区与接口联调台</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部导航栏 -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">P</div>
+          <div class="brand-text">
+            <span class="brand-title">PulseHub</span>
+            <span class="brand-subtitle">社区 &amp; 接口联调台</span>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="主导航">
+          <button class="nav-tab active" data-view="feed">帖子广场</button>
+          <button class="nav-tab" data-view="lab">钱包与秒杀</button>
+          <button class="nav-tab" data-view="inspector">
+            请求日志
+            <span class="badge-count" id="logCountBadge">0</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button class="health-pill" id="healthBtn" title="点击检测 GET /api/health">
+            <span class="status-dot" id="healthDot"></span>
+            <span id="healthText">检测服务</span>
+          </button>
+
+          <div class="user-bar" id="userBar">
+            <button class="btn btn-primary btn-sm" id="openAuthBtn">登录 / 注册</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 未登录提示横幅 -->
+    <div class="auth-banner hidden" id="authBanner">
+      <div class="auth-banner-inner">
+        <div>
+          <strong>尚未登录或 Token 已过期</strong>
+          <span>后端 <code>AuthInterceptor</code> 拦截了所有 <code>/api/**</code> 请求，请先登录获取 JWT Token。</span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="bannerLoginBtn">立即登录 / 注册</button>
+      </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <main class="main-container">
+      <!-- 视图 1：帖子广场 -->
+      <section class="view-section active" id="view-feed">
+        <div class="feed-layout">
+          <!-- 左侧帖子主列表 -->
+          <div class="feed-main">
+            <div class="card toolbar-card">
+              <div class="toolbar-top">
+                <div class="mode-switch" role="tablist" aria-label="查询模式">
+                  <button class="mode-btn active" data-mode="page">分页列表</button>
+                  <button class="mode-btn" data-mode="cursor">游标加载</button>
+                  <button class="mode-btn" data-mode="keyword">关键词快搜</button>
+                </div>
+                <button class="btn btn-primary" id="newPostBtn">+ 发布新帖</button>
+              </div>
+
+              <div class="toolbar-filters">
+                <div class="input-group grow" id="keywordGroup">
+                  <input
+                    type="text"
+                    id="searchKeywordInput"
+                    class="input"
+                    placeholder="按帖子标题关键词搜索（可选）..."
+                  />
+                </div>
+                <div class="input-group size-select-wrap" id="pageSizeGroup">
+                  <label for="pageSizeSelect" class="sr-only">每页条数</label>
+                  <select id="pageSizeSelect" class="select">
+                    <option value="5">5 条/页</option>
+                    <option value="10" selected>10 条/页</option>
+                    <option value="20">20 条/页</option>
+                    <option value="50">50 条/页</option>
+                  </select>
+                </div>
+                <button class="btn btn-secondary" id="refreshFeedBtn">查询 / 刷新</button>
+              </div>
+
+              <div class="mode-hint" id="modeHint">
+                当前接口：<code>GET /api/posts?current=1&amp;size=10</code>（分页查询仅返回摘要字段，点击卡片查看正文与评论）
+              </div>
+            </div>
+
+            <!-- 帖子列表容器 -->
+            <div class="post-list" id="postList">
+              <div class="empty-state">请先登录以加载帖子广场数据</div>
+            </div>
+
+            <!-- 分页控制栏 -->
+            <div class="card pagination-bar hidden" id="paginationBar">
+              <button class="btn btn-secondary btn-sm" id="prevPageBtn">上一页</button>
+              <span class="pagination-info" id="paginationInfo">第 1 / 1 页</span>
+              <button class="btn btn-secondary btn-sm" id="nextPageBtn">下一页</button>
+            </div>
+
+            <!-- 游标加载更多控制栏 -->
+            <div class="card cursor-bar hidden" id="cursorBar">
+              <span class="cursor-info" id="cursorInfo">当前游标 lastId：无</span>
+              <button class="btn btn-secondary btn-sm" id="loadMoreCursorBtn">加载更多 (Cursor)</button>
+            </div>
+          </div>
+
+          <!-- 右侧边栏 -->
+          <aside class="feed-sidebar">
+            <!-- 24h 热榜卡片 -->
+            <div class="card sidebar-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">24h 热榜</h2>
+                  <p class="card-desc"><code>GET /api/posts/hot</code></p>
+                </div>
+                <button class="btn btn-ghost btn-xs" id="refreshHotBtn">刷新</button>
+              </div>
+              <div id="hotListContainer" class="hot-container">
+                <div class="muted-box">登录后自动尝试拉取热榜</div>
+              </div>
+            </div>
+
+            <!-- 当前登录用户与用户查询工具 -->
+            <div class="card sidebar-card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">当前账户 &amp; 用户查询</h2>
+                  <p class="card-desc"><code>GET /api/users/{id}</code></p>
+                </div>
+              </div>
+
+              <div class="profile-box" id="currentProfileBox">
+                <span class="muted-text">未登录</span>
+              </div>
+
+              <form class="inline-form" id="lookupUserForm">
+                <input
+                  type="number"
+                  min="1"
+                  id="lookupUserIdInput"
+                  class="input input-sm"
+                  placeholder="输入用户 ID 查询"
+                  required
+                />
+                <button type="submit" class="btn btn-secondary btn-sm">查询</button>
+              </form>
+              <div class="lookup-result hidden" id="lookupUserResult"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 视图 2：钱包与秒杀实验室 -->
+      <section class="view-section" id="view-lab">
+        <div class="lab-grid">
+          <!-- 钱包转账面板 -->
+          <div class="card lab-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">钱包转账测试</h2>
+                <p class="card-desc"><code>POST /api/wallets/transfer</code>（事务与异常回滚验证）</p>
+              </div>
+              <span class="tag tag-indigo">@Transactional</span>
+            </div>
+
+            <form id="transferForm" class="stack-form">
+              <div class="form-row">
+                <label class="form-label">当前转出方（来自 JWT UserContext）</label>
+                <div class="readonly-pill" id="transferFromUser">未登录</div>
+              </div>
+
+              <div class="form-row">
+                <label class="form-label" for="transferToUserId">收款人用户 ID (<code>userId</code>)</label>
+                <input
+                  type="number"
+                  min="1"
+                  id="transferToUserId"
+                  class="input"
+                  placeholder="例如：2"
+                  required
+                />
+              </div>
+
+              <div class="form-row">
+                <label class="form-label" for="transferAmount">转账金额 (<code>balance</code>，最小 0.01)</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  id="transferAmount"
+                  class="input"
+                  placeholder="例如：10.00"
+                  required
+                />
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="transferMockError" />
+                <span>开启 <code>mockerror=true</code>（模拟服务端抛出 RuntimeException 验证事务回滚）</span>
+              </label>
+
+              <button type="submit" class="btn btn-primary">发起转账</button>
+            </form>
+
+            <div class="result-panel hidden" id="transferResultPanel"></div>
+          </div>
+
+          <!-- 福利券抢购面板 -->
+          <div class="card lab-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">福利券抢购测试</h2>
+                <p class="card-desc"><code>POST /api/coupon/{id}/seckill</code>（防超卖 &amp; 一人一单）</p>
+              </div>
+              <span class="tag tag-emerald">Seckill Lab</span>
+            </div>
+
+            <form id="couponForm" class="stack-form">
+              <div class="form-row">
+                <label class="form-label" for="couponIdInput">福利券 ID (<code>id</code>)</label>
+                <input
+                  type="number"
+                  min="1"
+                  id="couponIdInput"
+                  class="input"
+                  value="1"
+                  required
+                />
+              </div>
+
+              <div class="form-row">
+                <label class="form-label" for="couponConcurrencySelect">并发请求数（用于前端模拟并发抢购）</label>
+                <select id="couponConcurrencySelect" class="select">
+                  <option value="1" selected>1 次（单次抢购）</option>
+                  <option value="5">5 并发</option>
+                  <option value="10">10 并发</option>
+                  <option value="20">20 并发</option>
+                  <option value="50">50 并发</option>
+                </select>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">执行抢购请求</button>
+              </div>
+            </form>
+
+            <div class="result-panel hidden" id="couponResultPanel"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 视图 3：请求日志 -->
+      <section class="view-section" id="view-inspector">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">API 请求联调日志</h2>
+              <p class="card-desc">实时记录前端发出的每个请求、JWT 请求头状态、HTTP 状态码与后端 <code>Result(code, msg, data)</code></p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="clearLogsBtn">清空日志</button>
+          </div>
+          <div id="inspectorList" class="inspector-list">
+            <div class="empty-state">暂无请求记录，操作任意功能即可在此查看完整报文</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 登录 / 注册弹窗 -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="authModalTitle">账户认证</h3>
+        <button class="icon-close" data-close-modal="authModal" aria-label="关闭">&times;</button>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-auth-tab="login">登录</button>
+        <button class="auth-tab" data-auth-tab="register">注册</button>
+      </div>
+
+      <!-- 登录表单 -->
+      <form id="loginForm" class="stack-form modal-body">
+        <div class="form-row">
+          <label class="form-label" for="loginUsername">用户名</label>
+          <input type="text" id="loginUsername" class="input" placeholder="输入用户名" required />
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="loginPassword">密码</label>
+          <input type="password" id="loginPassword" class="input" placeholder="输入密码" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">登录并保存 JWT</button>
+      </form>
+
+      <!-- 注册表单 -->
+      <form id="registerForm" class="stack-form modal-body hidden">
+        <div class="form-row">
+          <label class="form-label" for="regUsername">用户名</label>
+          <input type="text" id="regUsername" class="input" placeholder="用户名不可为空" required />
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="regEmail">邮箱</label>
+          <input type="email" id="regEmail" class="input" placeholder="name@example.com" required />
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="regPassword">密码</label>
+          <input type="password" id="regPassword" class="input" placeholder="设置登录密码" required />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="autoLoginAfterRegister" checked />
+          <span>注册成功后自动登录</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">注册账号</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 发帖 / 编辑帖子弹窗 -->
+  <div class="modal-backdrop hidden" id="postEditorModal" role="dialog" aria-modal="true" aria-labelledby="postEditorTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h3 id="postEditorTitle">发布新帖</h3>
+        <button class="icon-close" data-close-modal="postEditorModal" aria-label="关闭">&times;</button>
+      </div>
+      <form id="postEditorForm" class="stack-form modal-body">
+        <input type="hidden" id="editorPostId" />
+        <div class="form-row">
+          <label class="form-label" for="editorPostTitle">标题</label>
+          <input type="text" id="editorPostTitle" class="input" maxlength="200" placeholder="输入帖子标题" required />
+        </div>
+        <div class="form-row">
+          <label class="form-label" for="editorPostContent">正文</label>
+          <textarea id="editorPostContent" class="textarea" rows="6" placeholder="分享你的想法或技术笔记..." required></textarea>
+        </div>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal="postEditorModal">取消</button>
+          <button type="submit" class="btn btn-primary" id="savePostBtn">发布帖子</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 帖子详情与评论弹窗 -->
+  <div class="modal-backdrop hidden" id="postDetailModal" role="dialog" aria-modal="true" aria-labelledby="detailPostTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div class="detail-header-meta">
+          <span class="tag" id="detailPostIdTag">#0</span>
+          <span class="tag tag-slate" id="detailAuthorTag">作者 #0</span>
+          <span class="tag tag-emerald" id="detailStatusTag">已发布</span>
+        </div>
+        <button class="icon-close" data-close-modal="postDetailModal" aria-label="关闭">&times;</button>
+      </div>
+
+      <div class="modal-body detail-body">
+        <h2 class="detail-title" id="detailPostTitle">加载中...</h2>
+        <div class="detail-content" id="detailPostContent"></div>
+
+        <div class="detail-actions">
+          <button class="btn btn-like" id="detailLikeBtn">
+            <span aria-hidden="true">&#9829;</span>
+            <span>点赞 / 取消</span>
+            <span class="like-count" id="detailLikeCount">-</span>
+          </button>
+          <div class="detail-owner-actions" id="detailOwnerActions"></div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="comments-section">
+          <div class="comments-header">
+            <h3>评论区 <span class="muted-count" id="commentCountText">(0)</span></h3>
+            <button class="btn btn-ghost btn-xs" id="refreshCommentsBtn">刷新评论</button>
+          </div>
+
+          <form id="commentForm" class="comment-form">
+            <textarea
+              id="commentInput"
+              class="textarea"
+              rows="2"
+              maxlength="500"
+              placeholder="写下你的评论（调用 POST /api/posts/{postId}/comments）..."
+              required
+            ></textarea>
+            <div class="comment-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">发表评论</button>
+            </div>
+          </form>
+
+          <div class="comment-list" id="commentList">
+            <div class="muted-box">暂无评论</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

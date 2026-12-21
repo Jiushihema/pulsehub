@@ -2,6 +2,7 @@ package com.example.demo.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.demo.common.Result;
+import com.example.demo.common.UserContext;
 import com.example.demo.dto.CreatePostRequest;
 import com.example.demo.dto.UpdatePostRequest;
 import com.example.demo.model.Post;
@@ -12,7 +13,9 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import javax.naming.event.ObjectChangeListener;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/posts")
@@ -57,4 +60,15 @@ public class PostController {
         return Result.success(postService.cursorPage(lastId,size)) ;
     }
 
+
+    @PostMapping("/{id}/like")
+    public Result<Long> toogleLike(@PathVariable Long id){
+        return Result.success(postService.toggleLike(id, UserContext.getCurrentUser()));
+    }
+
+
+    @GetMapping("/hot")
+    public Result<List<Map<String, Object>>> getHot(@RequestParam(defaultValue = "10") int tops){
+        return Result.success(postService.getHot(tops));
+    }
 }

@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/coupon")
+@RequestMapping("/api/coupon")
 public class CouponController {
 
 
@@ -19,6 +19,6 @@ public class CouponController {
     @PostMapping("/{id}/seckill")
     public Result<Object> seckillUnsafe(@PathVariable Long couponId){
         Long currentUser = UserContext.getCurrentUser();
-        return Result.success(couponService.sickillCoupon(couponId,currentUser));
+        return Result.success(couponService.safesell(couponId,currentUser));
     }
 }
