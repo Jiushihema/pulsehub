@@ -28,6 +28,8 @@ public class PostController {
         return Result.success(postService.searchPost(keyword));
     }
 
+
+    
     @PostMapping
     public Result<Post> createPost(@RequestBody @Valid CreatePostRequest createPostRequest){
         Post post = postService.createPost(createPostRequest);
@@ -72,3 +74,10 @@ public class PostController {
         return Result.success(postService.getHot(tops));
     }
 }
+
+
+
+
+
+
+
