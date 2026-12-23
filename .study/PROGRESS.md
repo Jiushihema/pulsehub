@@ -59,9 +59,9 @@
 
 ## W7 Redis 热榜 + 缓存一致性
 - [x] ZSet 24h 热榜
-- [ ] 详情缓存(防穿透/雪崩、先更 DB 再删缓存)
+- [x] 详情缓存(防穿透/雪崩、先更 DB 再删缓存)
 - [x] Set 点赞
-- [ ] Redis 可视化客户端
+- [x] Redis 可视化客户端
 - [ ] Testcontainers 集成测试
 - [ ] 加缓存前后 QPS 对比
 - [ ] 周测
@@ -76,6 +76,9 @@
 
 ## W9 Linux + Docker + CI/CD + 可观测
 - [ ] Dockerfile + docker-compose 一键启动
+- [ ] Nginx 反向代理 + 动静分离 + 负载均衡(双实例)
+- [ ] HTTP/HTTPS/CORS 核心 + 跨域原理
+- [ ] JVM 内存模型 + jps/jstat/jmap 复现排查 OOM
 - [ ] SSH 终端 + tail/grep 翻日志
 - [ ] mvn dependency:tree 排冲突
 - [ ] GitHub Actions 自动构建 + 跑测试
@@ -88,6 +91,7 @@
 - [ ] RAG/语义搜索最小实现
 - [ ] 审查并修正 AI 生成的代码(记录 Bug)
 - [ ] 关 AI 刷 35 道高频题
+- [ ] MySQL 隔离级别与 Undo/Redo/Binlog 全景复盘
 - [ ] 《PulseHub 深挖 25 问》
 - [ ] 简历初稿
 - [ ] 验收:20 分钟手撕 Medium 题

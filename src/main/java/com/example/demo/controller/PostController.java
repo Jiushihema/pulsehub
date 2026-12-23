@@ -29,7 +29,7 @@ public class PostController {
     }
 
 
-    
+
     @PostMapping
     public Result<Post> createPost(@RequestBody @Valid CreatePostRequest createPostRequest){
         Post post = postService.createPost(createPostRequest);

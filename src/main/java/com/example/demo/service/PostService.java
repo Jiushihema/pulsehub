@@ -18,9 +18,11 @@ import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.HtmlUtils;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class PostService {
@@ -32,6 +34,9 @@ public class PostService {
 
     @Autowired
     private StringRedisTemplate stringRedisTemplate;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     public List<Post> searchPost(String keyword){
         LambdaQueryWrapper<Post> query=new LambdaQueryWrapper<>();
@@ -59,20 +64,32 @@ public class PostService {
 
         post.setStatus(1L);
         int i = postMapper.insert(post);
+
         return post;
     }
 
-    public Post getPostById(Long id){
+    public Post getPostById(Long id) {
+        String key = "pulsehub:post:detail:" + id;
+        int i = ThreadLocalRandom.current().nextInt(60);
 
-        Post post = postMapper.selectById(id);
-        if(post==null){
-            throw new BizException(ErrorCode.NOT_FOUND,"帖子不存在");
+        String s = stringRedisTemplate.opsForValue().get(key);
+
+        if (s == null) {
+            Post post = postMapper.selectById(id);
+            if (post == null) {
+
+                stringRedisTemplate.opsForValue().set(key, " ",Duration.ofSeconds(300L+i));
+                throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在");
+            } else {
+
+                stringRedisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(post),Duration.ofSeconds(300L+i));
+                return post;
+            }
+        } else if (" ".equals(s)) {
+            throw new BizException(ErrorCode.NOT_FOUND, "帖子不存在");
         }
-        return post;
-
+        return objectMapper.readValue(s, Post.class);
     }
-
-
     public Post updateByid(UpdatePostRequest updatePostRequest,Long id){
         Post post1 = postMapper.selectById(id);
         if(post1==null){
@@ -85,6 +102,7 @@ public class PostService {
             throw new BizException(ErrorCode.FORBIDDEN,"权限不足");
         }
         postMapper.updateById(post1);
+        stringRedisTemplate.delete("pulsehub:post:detail:" + id);
         return post1;
     }
     @Transactional
@@ -101,6 +119,7 @@ public class PostService {
 
         commentMapper.delete(query);
         int rows = postMapper.deleteById(id);
+        stringRedisTemplate.delete("pulsehub:post:detail:" + id);
         if(rows==0){
             throw new BizException(ErrorCode.NOT_FOUND,"不存在该帖子");
         }
