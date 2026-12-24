@@ -117,4 +117,9 @@ public class CouponOrderTest {
         Assertions.assertEquals(10,couponOrderMapper.selectCount(new LambdaQueryWrapper<CouponOrder>()
                 .eq(CouponOrder::getCoupon_id,99L)));
     }
+
+
+
+
+
 }

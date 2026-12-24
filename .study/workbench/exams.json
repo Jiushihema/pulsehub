@@ -251,6 +251,66 @@
           "referenceAnswer": "LambdaQueryWrapper<Post> query = new LambdaQueryWrapper<>();\nquery.in(Post::getUserId, userIds)\n    .ne(Post::getStatus, 0L);\nreturn postMapper.selectCount(query);"
         }
       ]
+    },
+    {
+      "id": "exam-w7-redis-01",
+      "week": "W7",
+      "title": "W7 闭卷周测 · Redis 缓存三兄弟 / 一致性 / epoll 与老账抽查",
+      "durationMinutes": 15,
+      "status": "graded",
+      "score": 77,
+      "passed": true,
+      "summaryFeedback": "总分 **77 / 100（一次通过，Week 7 100% 封版！）**。亮点：缓存三兄弟自主理清并全答准，先删缓存再更 DB 的并发竞态推演极清晰，老账抽查 19/20 显著进步（`@Transactional` 3/4 + `LEFT JOIN ON` 满分）。待补齐：更新后删缓存而非更新缓存的并发乱序原因、RDB/AOF 持久化对比，以及 `@Transactional` 非 public 失效场景。",
+      "questions": [
+        {
+          "id": "q1",
+          "type": "oral",
+          "tag": "缓存三兄弟",
+          "points": 30,
+          "prompt": "用人话分别说清缓存穿透、缓存击穿、缓存雪崩各是什么现象，以及分别怎么防。",
+          "code": "",
+          "options": [],
+          "userAnswer": "穿透就是查不存在的id，redis肯定没有直接打到数据库，最好用布隆过滤器或限ip；击穿是某个热key过期并发很大打到数据库，用假过期、加锁只让一个请求回源；雪崩是大量key过期，ttl加随机抖动。",
+          "feedback": "**得分：27 / 30**。三个概念全部分清且防法很准！补充两点：穿透最常用也包括 PulseHub 里的“缓存空值 + 短 TTL”；雪崩若因 Redis 宕机还需高可用主从/集群兜底。",
+          "referenceAnswer": "穿透：查不存在数据每次穿透到 DB -> 缓存空值+短TTL / 布隆过滤器。\n击穿：单个热点 Key 过期瞬间高并发打穿 DB -> 互斥锁重建 / 逻辑过期。\n雪崩：大量 Key 同时过期或 Redis 宕机 -> 随机 TTL 抖动 + 高可用集群。"
+        },
+        {
+          "id": "q2",
+          "type": "oral",
+          "tag": "缓存一致性",
+          "points": 25,
+          "prompt": "更新帖子时为什么采用“先更新 MySQL，再删除 Redis 缓存”，而不是更新缓存或先删缓存再更 DB？",
+          "code": "",
+          "options": [],
+          "userAnswer": "1.更新完mysql可能网络抖动失败，反正有ttl到期会更新；2.先删缓存再更DB有并发问题：线程A删缓存，线程B来查拿旧数据写回Redis，然后A再改DB，就脏数据了。",
+          "feedback": "**得分：19 / 25**。(2) 推演满分！(1) 漏了删缓存优于更新缓存的两大核心原因：① 并发写乱序覆盖（A 改 1、B 改 2，B 先更缓存、A 后更缓存导致脏数据）；② 懒加载省写开销。",
+          "referenceAnswer": "1. 删缓存而非更新缓存：避免并发写乱序覆盖旧值，且懒加载避免高频更新无读请求时浪费计算。\n2. 先更 DB 再删缓存：避免先删缓存后并发读线程把 DB 旧值写回缓存导致长期脏数据。"
+        },
+        {
+          "id": "q3",
+          "type": "oral",
+          "tag": "Redis 原理与持久化",
+          "points": 25,
+          "prompt": "(1) Redis 单线程为何高并发极快（含 epoll 思路）？(2) RDB 与 AOF 持久化原理及线上选型。",
+          "code": "",
+          "options": [],
+          "userAnswer": "因为他是epoll，只有真的需要做查询的时候才会接管去做，而不是直接接管全部的连接。（RDB/AOF 漏答）",
+          "feedback": "**得分：12 / 25**。epoll 核心抓得准！补齐：纯内存 + 单线程无锁无切换；持久化 RDB 是定时全量快照（恢复快、可能丢几分钟），AOF 是追加写命令日志（丢数据少、文件大），线上用 AOF+RDB 混合持久化。",
+          "referenceAnswer": "1. 纯内存 + 单线程避免锁与上下文切换 + epoll I/O 多路复用只处理就绪连接。\n2. RDB 定时全量快照；AOF 逐条追加写命令；线上采用混合持久化（AOF+RDB）。"
+        },
+        {
+          "id": "q4",
+          "type": "oral",
+          "tag": "老账抽查",
+          "points": 20,
+          "prompt": "(1) @Transactional 4 种常见失效场景；(2) LEFT JOIN 过滤右表 status=1 写 ON 还是 WHERE？",
+          "code": "",
+          "options": [],
+          "userAnswer": "1.异常内部处理没往外抛、this导致没走代理对象、异常类型不匹配，第四个想不起来；2.ON，因为ON处理右表，WHERE处理全部。",
+          "feedback": "**得分：19 / 20**（超大进步！）。第 4 个失效场景是方法非 public（Spring AOP 无法代理）。LEFT JOIN ON 满分！",
+          "referenceAnswer": "1. this 自调用绕过代理、内部 try-catch 吞异常、检查异常未配 rollbackFor、方法非 public。\n2. 写在 ON 中，避免把未匹配右表的左表行滤掉退化成 INNER JOIN。"
+        }
+      ]
     }
   ]
 }

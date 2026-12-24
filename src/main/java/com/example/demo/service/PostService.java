@@ -67,7 +67,6 @@ public class PostService {
 
         return post;
     }
-
     public Post getPostById(Long id) {
         String key = "pulsehub:post:detail:" + id;
         int i = ThreadLocalRandom.current().nextInt(60);

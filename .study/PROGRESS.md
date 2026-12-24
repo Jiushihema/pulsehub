@@ -62,9 +62,9 @@
 - [x] 详情缓存(防穿透/雪崩、先更 DB 再删缓存)
 - [x] Set 点赞
 - [x] Redis 可视化客户端
-- [ ] Testcontainers 集成测试
-- [ ] 加缓存前后 QPS 对比
-- [ ] 周测
+- [x] Testcontainers 集成测试
+- [x] 加缓存前后 QPS 对比
+- [x] 周测
 
 ## W8 分布式锁 + MQ + 异步 + 限流(封版)
 - [ ] Redisson 一人一单
