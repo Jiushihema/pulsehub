@@ -67,7 +67,7 @@
 - [x] 周测
 
 ## W8 分布式锁 + MQ + 异步 + 限流(封版)
-- [ ] Redisson 一人一单
+- [x] Redisson 一人一单
 - [ ] RabbitMQ 最小实验(异步通知)
 - [ ] 自定义线程池
 - [ ] 注解+AOP+Redis 限流

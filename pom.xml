@@ -112,6 +112,10 @@
 			<artifactId>redisson</artifactId>
 			<version>3.43.0</version>
 		</dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
 		<!-- 3. Lombok（神器：一个 @Data 告别满屏 Getter/Setter） -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
