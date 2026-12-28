@@ -19,13 +19,12 @@ public class CommentController {
 
 
     @PostMapping("/{postId}/comments")
-    public Result<Comment> createComments(@PathVariable Long postId, @Valid @RequestBody CreateCommentRequest createCommentRequest){
+    public Result<Comment> createComments(@PathVariable("postId") Long postId, @Valid @RequestBody CreateCommentRequest createCommentRequest){
         createCommentRequest.setPostId(postId);
         return Result.success(commentService.makeComment(createCommentRequest));
     }
     @GetMapping("/{postId}/comments")
-    public Result<List<Comment>> getCommentByid(@PathVariable Long postId){
+    public Result<List<Comment>> getCommentByid(@PathVariable("postId") Long postId){
         return Result.success(commentService.getCommentById(postId));
     }
-
 }
