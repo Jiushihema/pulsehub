@@ -4,6 +4,7 @@ import com.example.demo.config.RabbitMqConfig;
 
 import com.rabbitmq.client.Channel;
 import lombok.extern.slf4j.Slf4j;
+import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.support.AmqpHeaders;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,17 @@ public class NotificationConsumer {
 
         }
         channel.basicAck(tag,false);
-
     }
+    @RabbitListener(queues = RabbitMqConfig.DEAD_QUEUE)
+    public void deadHandle(String msg,Channel channel,@Header(AmqpHeaders.DELIVERY_TAG) Long tag) throws IOException {
+        log.info("死信队列收到消息："+ msg);
+        channel.basicAck(tag, false);
+    }
+//    @RabbitListener(queues = RabbitMqConfig.DELAY_QUEUE)
+//    public void delayHandle(String msg,Channel channel,@Header(AmqpHeaders.DELIVERY_TAG) Long tag){
+//        log.info("延迟队列收到消息："+DateTimeLiteralExpression.DateTime.TIME+msg);
+//    }
+
+
+
 }

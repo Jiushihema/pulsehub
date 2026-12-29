@@ -1,6 +1,7 @@
 package com.example.demo.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.demo.common.RateLimit;
 import com.example.demo.common.Result;
 import com.example.demo.common.UserContext;
 import com.example.demo.dto.CreatePostRequest;
@@ -42,6 +43,7 @@ public class PostController {
     }
 
     @GetMapping("/{id}")
+    @RateLimit(maxRequests = 3, windowSeconds = 10)
     public Result<Post> getPostByid(@PathVariable Long id){
         return Result.success(postService.getPostById(id));
     }

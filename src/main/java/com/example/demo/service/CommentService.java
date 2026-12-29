@@ -51,7 +51,7 @@ public class CommentService {
         msg.put("content",comment1.getContent());
         msg.put("messageId", UUID.randomUUID().toString());
         String json=objectMapper.writeValueAsString(msg);
-        rabbitTemplate.convertAndSend(RabbitMqConfig.NOTIFY_EXCHANGE,RabbitMqConfig.NOTIFY_ROUTING_KEY,json);
+        rabbitTemplate.convertAndSend(RabbitMqConfig.NOTIFY_EXCHANGE,RabbitMqConfig.DELAY_KEY,json);
         log.info("【主线程 {}】评论已落库并投递 MQ, postId={}", Thread.currentThread().getName(), post.getId());
 
         return comment1;
